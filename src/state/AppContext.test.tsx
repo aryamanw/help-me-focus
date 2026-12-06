@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, beforeEach, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { loadData } from '../lib/storage';
+import { loadData, saveData } from '../lib/storage';
 import { AppProvider, useApp } from './AppContext';
 
 function Probe() {
@@ -76,5 +76,25 @@ describe('AppProvider', () => {
     await waitFor(() =>
       expect(loadData().parkedThoughts.map((thought) => thought.text)).toEqual(['Keep this']),
     );
+  });
+
+  it('does not write stale state while a restored page re-checks ownership', async () => {
+    render(
+      <AppProvider>
+        <Thoughts id="A" />
+      </AppProvider>,
+    );
+    await userEvent.click(await screen.findByText('park A'));
+
+    // While the page was frozen, another tab took over and saved.
+    saveData({ ...loadData(), parkedThoughts: [] });
+    await act(async () => {
+      const event = new Event('pageshow') as Event & { persisted: boolean };
+      event.persisted = true;
+      window.dispatchEvent(event);
+      window.dispatchEvent(new Event('pagehide'));
+    });
+    expect(await screen.findByText('A thoughts:')).toBeTruthy();
+    expect(loadData().parkedThoughts).toEqual([]);
   });
 });

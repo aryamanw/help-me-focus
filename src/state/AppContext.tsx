@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useReducer, useRef } from 'react';
+import { createContext, useCallback, useContext, useEffect, useReducer, useRef } from 'react';
 import type { Dispatch, ReactNode } from 'react';
 import { useWebMcp } from '../hooks/useWebMcp';
 import { loadData, saveData } from '../lib/storage';
@@ -6,6 +6,7 @@ import type { AppData } from '../lib/types';
 import { appReducer, initialState } from './appReducer';
 import type { Action, AppState } from './appReducer';
 import { StorageGate } from './StorageGate';
+import { WriterContext } from './writerContext';
 
 interface AppContextValue {
   state: AppState;
@@ -38,13 +39,16 @@ function OwnedAppProvider({ children }: { children: ReactNode }) {
   const dataRef = useRef(state.data);
   dataRef.current = state.data;
 
-  useEffect(() => {
-    persist(state.data);
-  }, [state.data]);
+  // Never write once the gate doubts ownership (e.g. after a bfcache restore).
+  const writable = useContext(WriterContext);
+  const save = useCallback(() => {
+    if (writable.current) persist(dataRef.current);
+  }, [writable]);
+
+  useEffect(save, [state.data, save]);
 
   // TICK often returns the same state, so refresh the savedAt stamp separately.
   useEffect(() => {
-    const save = () => persist(dataRef.current);
     const id = setInterval(save, 10_000);
     window.addEventListener('pagehide', save);
     return () => {
@@ -52,7 +56,7 @@ function OwnedAppProvider({ children }: { children: ReactNode }) {
       clearInterval(id);
       window.removeEventListener('pagehide', save);
     };
-  }, []);
+  }, [save]);
 
   useEffect(() => {
     const id = setInterval(() => dispatch({ type: 'TICK', now: Date.now() }), 250);

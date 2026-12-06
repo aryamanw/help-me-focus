@@ -12,6 +12,8 @@ export function createLockManager() {
     try {
       return await callback({ name, mode: 'exclusive' })
     } finally {
+      // Real lock managers release asynchronously; model a few ticks of delay.
+      for (let i = 0; i < 3; i++) await Promise.resolve()
       held.delete(name)
       waiting.get(name)?.shift()?.()
     }

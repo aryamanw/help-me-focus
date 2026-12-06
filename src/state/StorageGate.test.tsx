@@ -1,4 +1,4 @@
-import { StrictMode, useEffect } from 'react';
+import { StrictMode, useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -81,13 +81,13 @@ describe('StorageGate', () => {
   });
 
   it('releases a lock granted after the gate was disposed', async () => {
-    let grant: Callback | undefined;
-    let released = false;
+    const manager = createLockManager();
+    const grants: Array<() => void> = [];
     setLocks({
-      request: (_name: string, _options: unknown, cb: Callback) => {
-        grant = cb;
-        return Promise.resolve();
-      },
+      request: (name: string, options: { ifAvailable?: boolean }, cb: Callback) =>
+        new Promise((resolve) => {
+          grants.push(() => resolve(manager.request(name, options, cb)));
+        }),
     });
     const { unmount } = render(
       <StorageGate>
@@ -95,14 +95,15 @@ describe('StorageGate', () => {
       </StorageGate>,
     );
     await act(async () => {});
+    expect(grants).toHaveLength(1);
     unmount();
     await act(async () => {
-      const result = grant!({ name: LOCK });
-      expect(result).toBeUndefined();
-      released = true;
+      grants[0]();
+      await new Promise((r) => setTimeout(r, 0));
     });
-    expect(released).toBe(true);
     expect(screen.queryByText('owned')).toBeNull();
+    const other = await manager.request(LOCK, { ifAvailable: true }, (lock) => lock !== null);
+    expect(other).toBe(true);
   });
 
   it.each([
@@ -134,19 +135,33 @@ describe('StorageGate', () => {
     expect(setItem).not.toHaveBeenCalled();
   });
 
-  it('reacquires ownership when a document is restored from the back/forward cache', async () => {
+  it('reacquires ownership and reloads storage when restored from the back/forward cache', async () => {
+    const manager = createLockManager();
+    const request = vi.fn(manager.request.bind(manager));
+    setLocks({ request });
+    localStorage.setItem('probe', 'before');
+    function Reader() {
+      const [value] = useState(() => localStorage.getItem('probe'));
+      return <p>{`probe:${value}`}</p>;
+    }
     render(
       <StorageGate>
-        <p>owned</p>
+        <Reader />
       </StorageGate>,
     );
-    await screen.findByText('owned');
+    await screen.findByText('probe:before');
+    expect(request).toHaveBeenCalledTimes(1);
+
+    localStorage.setItem('probe', 'from another tab');
     await act(async () => {
       const event = new Event('pageshow') as Event & { persisted: boolean };
       event.persisted = true;
       window.dispatchEvent(event);
     });
-    expect(await screen.findByText('owned')).toBeTruthy();
+    expect(await screen.findByText('probe:from another tab')).toBeTruthy();
+    expect(request).toHaveBeenCalledTimes(2);
+    // Our own old lock was fully released first: no false "busy" notice.
+    expect(screen.queryByText(/already open/)).toBeNull();
   });
 
   it('lets a blocked tab retry once the owner is gone', async () => {

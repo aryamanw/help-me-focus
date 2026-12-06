@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { WriterContext } from './writerContext';
 
 const LOCK_NAME = 'help-me-focus:writer';
 
@@ -12,6 +13,9 @@ type Status = 'checking' | 'owned' | 'busy' | 'unavailable';
 export function StorageGate({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('checking');
   const [attempt, setAttempt] = useState(0);
+  const writable = useRef(false);
+  // Settles when the previous attempt's lock (if any) has really been released.
+  const previous = useRef<Promise<unknown>>(Promise.resolve());
 
   useEffect(() => {
     let disposed = false;
@@ -20,12 +24,13 @@ export function StorageGate({ children }: { children: ReactNode }) {
       if (!disposed) setStatus('unavailable');
     };
 
-    // Deferred so a StrictMode throwaway mount never asks for the lock.
-    queueMicrotask(() => {
+    // Deferred so a StrictMode throwaway mount never asks for the lock, and
+    // until our own previous lock is gone so we never block ourselves.
+    previous.current.then(() => {
       if (disposed) return;
       if (!navigator.locks?.request) return unavailable();
       try {
-        navigator.locks
+        const request = navigator.locks
           .request(LOCK_NAME, { mode: 'exclusive', ifAvailable: true }, (lock) => {
             if (!lock) {
               if (!disposed) setStatus('busy');
@@ -35,10 +40,12 @@ export function StorageGate({ children }: { children: ReactNode }) {
             if (disposed) return;
             return new Promise<void>((resolve) => {
               release = resolve;
+              writable.current = true;
               setStatus('owned');
             });
           })
           .catch(unavailable);
+        previous.current = request.catch(() => {});
       } catch {
         unavailable();
       }
@@ -55,6 +62,7 @@ export function StorageGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     const onPageShow = (e: PageTransitionEvent) => {
       if (!e.persisted) return;
+      writable.current = false;
       setStatus('checking');
       setAttempt((n) => n + 1);
     };
@@ -67,7 +75,9 @@ export function StorageGate({ children }: { children: ReactNode }) {
     setAttempt((n) => n + 1);
   };
 
-  if (status === 'owned') return <>{children}</>;
+  if (status === 'owned') {
+    return <WriterContext.Provider value={writable}>{children}</WriterContext.Provider>;
+  }
   if (status === 'checking') return null;
   return (
     <main className="gate">

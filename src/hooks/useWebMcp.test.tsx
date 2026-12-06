@@ -75,6 +75,7 @@ describe('useWebMcp in AppProvider', () => {
     await waitFor(() => expect(live()).not.toEqual([]));
     owner.unmount();
     expect(live()).toEqual([]);
+    await act(async () => {});
     const held = render(<AppProvider>{null}</AppProvider>);
     await waitFor(() => expect(live()).not.toEqual([]));
     regs = [];
