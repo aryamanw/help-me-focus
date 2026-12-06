@@ -13,5 +13,4 @@ function Placeholder({ title }: { title: string }) {
   )
 }
 
-export const HistoryPlaceholder = () => <Placeholder title="History" />
 export const SettingsPlaceholder = () => <Placeholder title="Settings" />
