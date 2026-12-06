@@ -1,0 +1,289 @@
+import type {
+  ActiveSession,
+  AppData,
+  Playlist,
+  Reflection,
+  SessionRecord,
+  Settings,
+  TimerState,
+} from '../lib/types';
+import {
+  elapsedMs,
+  isComplete,
+  isRunning,
+  nextBreak,
+  nextCycleIndex,
+  pauseTimer,
+  resumeTimer,
+  startTimer,
+} from '../lib/timer';
+import { initialAway, onHidden, onVisible } from '../lib/away';
+import type { AwayState } from '../lib/away';
+
+export type View = 'start' | 'focus' | 'reflection' | 'break' | 'history' | 'settings';
+
+export interface AppState {
+  data: AppData;
+  view: View;
+  confirmingEnd: boolean;
+  pendingSession: SessionRecord | null;
+  away: AwayState;
+}
+
+export type Action =
+  | { type: 'START_SESSION'; task: string; playlistId: string | null; now: number }
+  | { type: 'CONTINUE'; now: number }
+  | { type: 'SWITCH_TASK' }
+  | { type: 'TOGGLE_PAUSE'; now: number }
+  | { type: 'REQUEST_END' }
+  | { type: 'CANCEL_END' }
+  | { type: 'CONFIRM_END'; now: number }
+  | { type: 'TICK'; now: number }
+  | { type: 'REFLECT'; reflection: Reflection | null; now: number }
+  | { type: 'SKIP_BREAK'; now: number }
+  | { type: 'PARK'; text: string; now: number }
+  | { type: 'TOGGLE_THOUGHT'; id: string }
+  | { type: 'TAB_HIDDEN'; now: number }
+  | { type: 'TAB_VISIBLE'; now: number }
+  | { type: 'ADD_PLAYLIST'; playlist: Playlist }
+  | { type: 'REMOVE_PLAYLIST'; id: string }
+  | { type: 'UPDATE_SETTINGS'; patch: Partial<Settings> }
+  | { type: 'IMPORT'; data: AppData }
+  | { type: 'NAVIGATE'; view: 'start' | 'history' | 'settings' };
+
+function newId(): string {
+  return crypto.randomUUID();
+}
+
+function withActive(s: AppState, active: ActiveSession | null): AppState {
+  return { ...s, data: { ...s.data, activeSession: active } };
+}
+
+function withTimer(s: AppState, timer: TimerState): AppState {
+  const a = s.data.activeSession;
+  return a ? withActive(s, { ...a, timer }) : s;
+}
+
+function freshWork(
+  s: AppState,
+  task: string,
+  playlistId: string | null,
+  cycleIndex: number,
+  now: number,
+): AppState {
+  const active: ActiveSession = {
+    task,
+    playlistId,
+    cycleIndex,
+    timer: startTimer('work', s.data.settings.workMin * 60_000, now),
+    sessionId: newId(),
+    awayMs: 0,
+    awayCount: 0,
+    startedAt: now,
+  };
+  return {
+    ...withActive(s, active),
+    view: 'focus',
+    confirmingEnd: false,
+    pendingSession: null,
+    away: initialAway(),
+  };
+}
+
+function finishWork(s: AppState, now: number, completed: boolean): AppState {
+  const a = s.data.activeSession;
+  if (!a || a.timer.phase !== 'work') return s;
+  const focusedMs = Math.min(elapsedMs(a.timer, now), a.timer.durationMs);
+  const pending: SessionRecord = {
+    id: a.sessionId,
+    task: a.task,
+    startedAt: a.startedAt,
+    endedAt: now,
+    plannedMinutes: Math.round(a.timer.durationMs / 60_000),
+    focusedMs,
+    completed,
+    reflection: null,
+    awayMs: a.awayMs,
+    awayCount: a.awayCount,
+    playlistId: a.playlistId,
+  };
+  const stopped: TimerState = { ...a.timer, runningSince: null, accumulatedMs: focusedMs };
+  return {
+    ...withActive(s, { ...a, timer: stopped }),
+    view: 'reflection',
+    confirmingEnd: false,
+    pendingSession: pending,
+    away: { ...s.away, hiddenSince: null },
+  };
+}
+
+function nextWork(s: AppState, now: number): AppState {
+  const a = s.data.activeSession;
+  if (!a || s.view !== 'break') return s;
+  return freshWork(s, a.task, a.playlistId, nextCycleIndex(a.cycleIndex, s.data.settings), now);
+}
+
+export function appReducer(s: AppState, a: Action): AppState {
+  switch (a.type) {
+    case 'START_SESSION':
+      return freshWork(s, a.task, a.playlistId, 1, a.now);
+
+    case 'CONTINUE':
+    case 'SKIP_BREAK':
+      return nextWork(s, a.now);
+
+    case 'SWITCH_TASK':
+      return {
+        ...withActive(s, null),
+        view: 'start',
+        confirmingEnd: false,
+        pendingSession: null,
+        away: initialAway(),
+      };
+
+    case 'TOGGLE_PAUSE': {
+      const act = s.data.activeSession;
+      if (!act || (s.view !== 'focus' && s.view !== 'break')) return s;
+      const t = act.timer;
+      return withTimer(s, isRunning(t) ? pauseTimer(t, a.now) : resumeTimer(t, a.now));
+    }
+
+    case 'REQUEST_END':
+      return s.view === 'focus' ? { ...s, confirmingEnd: true } : s;
+
+    case 'CANCEL_END':
+      return { ...s, confirmingEnd: false };
+
+    case 'CONFIRM_END':
+      return s.view === 'focus' ? finishWork(s, a.now, false) : s;
+
+    case 'TICK': {
+      const act = s.data.activeSession;
+      if (!act) return s;
+      if (s.view === 'focus' && act.timer.phase === 'work') {
+        return isComplete(act.timer, a.now) ? finishWork(s, a.now, true) : s;
+      }
+      if (s.view === 'break' && isRunning(act.timer) && isComplete(act.timer, a.now)) {
+        return withTimer(s, {
+          ...act.timer,
+          runningSince: null,
+          accumulatedMs: act.timer.durationMs,
+        });
+      }
+      return s;
+    }
+
+    case 'REFLECT': {
+      const act = s.data.activeSession;
+      if (!act || !s.pendingSession || s.view !== 'reflection') return s;
+      const record: SessionRecord = { ...s.pendingSession, reflection: a.reflection };
+      const br = nextBreak(act.cycleIndex, s.data.settings);
+      const next = withActive(s, {
+        ...act,
+        timer: startTimer(br.phase, br.durationMs, a.now),
+      });
+      return {
+        ...next,
+        data: { ...next.data, sessions: [...s.data.sessions, record] },
+        view: 'break',
+        pendingSession: null,
+      };
+    }
+
+    case 'PARK': {
+      const act = s.data.activeSession;
+      const text = a.text.trim();
+      if (!act || !text) return s;
+      return {
+        ...s,
+        data: {
+          ...s.data,
+          parkedThoughts: [
+            ...s.data.parkedThoughts,
+            { id: newId(), text, createdAt: a.now, sessionId: act.sessionId, done: false },
+          ],
+        },
+      };
+    }
+
+    case 'TOGGLE_THOUGHT':
+      return {
+        ...s,
+        data: {
+          ...s.data,
+          parkedThoughts: s.data.parkedThoughts.map((t) =>
+            t.id === a.id ? { ...t, done: !t.done } : t,
+          ),
+        },
+      };
+
+    case 'TAB_HIDDEN': {
+      const act = s.data.activeSession;
+      const tracking =
+        !!act && s.view === 'focus' && act.timer.phase === 'work' && isRunning(act.timer);
+      return { ...s, away: onHidden(s.away, a.now, tracking) };
+    }
+
+    case 'TAB_VISIBLE': {
+      const act = s.data.activeSession;
+      const away = onVisible(s.away, a.now);
+      if (!act) return { ...s, away };
+      return {
+        ...withActive(s, { ...act, awayMs: away.awayMs, awayCount: away.awayCount }),
+        away,
+      };
+    }
+
+    case 'ADD_PLAYLIST':
+      return {
+        ...s,
+        data: { ...s.data, playlists: [...s.data.playlists, a.playlist] },
+      };
+
+    case 'REMOVE_PLAYLIST':
+      return {
+        ...s,
+        data: { ...s.data, playlists: s.data.playlists.filter((p) => p.id !== a.id) },
+      };
+
+    case 'UPDATE_SETTINGS':
+      return {
+        ...s,
+        data: { ...s.data, settings: { ...s.data.settings, ...a.patch } },
+      };
+
+    case 'IMPORT':
+      return {
+        ...s,
+        data: { ...a.data, activeSession: null },
+        view: 'start',
+        confirmingEnd: false,
+        pendingSession: null,
+        away: initialAway(),
+      };
+
+    case 'NAVIGATE':
+      return { ...s, view: a.view };
+  }
+}
+
+export function initialState(data: AppData, now: number): AppState {
+  const act = data.activeSession;
+  if (!act) {
+    return {
+      data,
+      view: 'start',
+      confirmingEnd: false,
+      pendingSession: null,
+      away: initialAway(),
+    };
+  }
+  const restored: ActiveSession = { ...act, timer: pauseTimer(act.timer, now) };
+  return {
+    data: { ...data, activeSession: restored },
+    view: restored.timer.phase === 'work' ? 'focus' : 'break',
+    confirmingEnd: false,
+    pendingSession: null,
+    away: initialAway(restored.awayMs, restored.awayCount),
+  };
+}

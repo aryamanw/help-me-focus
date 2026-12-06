@@ -1,0 +1,197 @@
+import { describe, expect, it } from 'vitest';
+import { appReducer, initialState } from './appReducer';
+import type { Action, AppState } from './appReducer';
+import { DEFAULT_SETTINGS } from '../lib/storage';
+import { remainingMs, isRunning } from '../lib/timer';
+import type { AppData } from '../lib/types';
+
+const emptyData = (): AppData => ({
+  schemaVersion: 1,
+  settings: { ...DEFAULT_SETTINGS },
+  playlists: [],
+  parkedThoughts: [],
+  sessions: [],
+  activeSession: null,
+});
+const MIN = 60_000;
+const T0 = 1_000_000;
+const run = (s: AppState, ...as: Action[]) => as.reduce(appReducer, s);
+const start = () =>
+  run(initialState(emptyData(), T0), { type: 'START_SESSION', task: 'write', playlistId: 'p1', now: T0 });
+const toBreak = (s: AppState, at: number) =>
+  run(s, { type: 'TICK', now: at }, { type: 'REFLECT', reflection: 'stayed', now: at });
+
+describe('appReducer', () => {
+  it('START_SESSION begins a running 25 min work timer', () => {
+    const s = start();
+    const a = s.data.activeSession!;
+    expect(s.view).toBe('focus');
+    expect(a.cycleIndex).toBe(1);
+    expect(a.timer).toMatchObject({ phase: 'work', durationMs: 25 * MIN, runningSince: T0 });
+    expect(a.sessionId).toMatch(/\S/);
+  });
+
+  it('TICK past 25 min goes to reflection with a completed pending session', () => {
+    const s = run(start(), { type: 'TICK', now: T0 + 25 * MIN });
+    expect(s.view).toBe('reflection');
+    expect(s.pendingSession).toMatchObject({ completed: true, focusedMs: 25 * MIN, plannedMinutes: 25 });
+  });
+
+  it('TICK before completion changes nothing', () => {
+    const s = start();
+    expect(run(s, { type: 'TICK', now: T0 + MIN })).toBe(s);
+  });
+
+  it('REFLECT saves the session and starts a short break', () => {
+    const s = toBreak(start(), T0 + 25 * MIN);
+    expect(s.view).toBe('break');
+    expect(s.pendingSession).toBeNull();
+    expect(s.data.sessions).toHaveLength(1);
+    expect(s.data.sessions[0].reflection).toBe('stayed');
+    expect(s.data.activeSession!.timer).toMatchObject({ phase: 'shortBreak', durationMs: 5 * MIN });
+  });
+
+  it('REFLECT(null) saves reflection null', () => {
+    const s = run(start(), { type: 'TICK', now: T0 + 25 * MIN }, { type: 'REFLECT', reflection: null, now: T0 + 25 * MIN });
+    expect(s.data.sessions[0].reflection).toBeNull();
+  });
+
+  it('session 4 gets a long break and CONTINUE wraps to cycle 1', () => {
+    let s = start();
+    let t = T0;
+    for (let i = 0; i < 3; i++) {
+      t += 25 * MIN;
+      s = toBreak(s, t);
+      t += 5 * MIN;
+      s = run(s, { type: 'CONTINUE', now: t });
+    }
+    expect(s.data.activeSession!.cycleIndex).toBe(4);
+    t += 25 * MIN;
+    s = toBreak(s, t);
+    expect(s.data.activeSession!.timer).toMatchObject({ phase: 'longBreak', durationMs: 15 * MIN });
+    s = run(s, { type: 'CONTINUE', now: t + MIN });
+    expect(s.data.activeSession!.cycleIndex).toBe(1);
+  });
+
+  it('CONTINUE keeps the task, increments cycle, issues a new sessionId', () => {
+    const first = start();
+    const s = run(toBreak(first, T0 + 25 * MIN), { type: 'CONTINUE', now: T0 + 26 * MIN });
+    const a = s.data.activeSession!;
+    expect(s.view).toBe('focus');
+    expect(a.task).toBe('write');
+    expect(a.cycleIndex).toBe(2);
+    expect(a.sessionId).not.toBe(first.data.activeSession!.sessionId);
+    expect(a.timer).toMatchObject({ phase: 'work', runningSince: T0 + 26 * MIN, accumulatedMs: 0 });
+  });
+
+  it('SKIP_BREAK behaves like CONTINUE', () => {
+    const s = run(toBreak(start(), T0 + 25 * MIN), { type: 'SKIP_BREAK', now: T0 + 26 * MIN });
+    expect(s.view).toBe('focus');
+    expect(s.data.activeSession!.cycleIndex).toBe(2);
+  });
+
+  it('SWITCH_TASK clears the session and returns to start', () => {
+    const s = run(toBreak(start(), T0 + 25 * MIN), { type: 'SWITCH_TASK' });
+    expect(s.view).toBe('start');
+    expect(s.data.activeSession).toBeNull();
+  });
+
+  it('REQUEST_END / CANCEL_END toggle confirmingEnd', () => {
+    const s = run(start(), { type: 'REQUEST_END' });
+    expect(s.confirmingEnd).toBe(true);
+    expect(run(s, { type: 'CANCEL_END' }).confirmingEnd).toBe(false);
+  });
+
+  it('CONFIRM_END at 10 min saves an incomplete session via reflection', () => {
+    const s = run(start(), { type: 'REQUEST_END' }, { type: 'CONFIRM_END', now: T0 + 10 * MIN });
+    expect(s.view).toBe('reflection');
+    expect(s.confirmingEnd).toBe(false);
+    expect(s.pendingSession).toMatchObject({ completed: false, focusedMs: 10 * MIN, endedAt: T0 + 10 * MIN });
+    const after = run(s, { type: 'REFLECT', reflection: 'drifted-bit', now: T0 + 10 * MIN });
+    expect(after.view).toBe('break');
+    expect(after.data.sessions[0].completed).toBe(false);
+  });
+
+  it('paused time does not count toward focusedMs', () => {
+    const s = run(
+      start(),
+      { type: 'TOGGLE_PAUSE', now: T0 + 5 * MIN },
+      { type: 'TOGGLE_PAUSE', now: T0 + 15 * MIN },
+      { type: 'CONFIRM_END', now: T0 + 20 * MIN },
+    );
+    expect(s.pendingSession!.focusedMs).toBe(10 * MIN);
+  });
+
+  it('PARK adds a not-done thought linked to the current session', () => {
+    const s = run(start(), { type: 'PARK', text: ' email Sam ', now: T0 + 1000 });
+    expect(s.data.parkedThoughts).toHaveLength(1);
+    expect(s.data.parkedThoughts[0]).toMatchObject({
+      text: 'email Sam',
+      done: false,
+      sessionId: s.data.activeSession!.sessionId,
+      createdAt: T0 + 1000,
+    });
+    const id = s.data.parkedThoughts[0].id;
+    expect(run(s, { type: 'TOGGLE_THOUGHT', id }).data.parkedThoughts[0].done).toBe(true);
+  });
+
+  it('a 6 s tab-away while running is counted and carried into the saved session', () => {
+    const s = run(
+      start(),
+      { type: 'TAB_HIDDEN', now: T0 + 60_000 },
+      { type: 'TAB_VISIBLE', now: T0 + 66_000 },
+    );
+    expect(s.data.activeSession!.awayMs).toBe(6000);
+    expect(s.data.activeSession!.awayCount).toBe(1);
+    expect(s.away.lastAwayMs).toBe(6000);
+    const saved = toBreak(s, T0 + 25 * MIN);
+    expect(saved.data.sessions[0]).toMatchObject({ awayMs: 6000, awayCount: 1 });
+  });
+
+  it('a 3 s tab-away is ignored, and away while paused is not tracked', () => {
+    const quick = run(start(), { type: 'TAB_HIDDEN', now: T0 + 1000 }, { type: 'TAB_VISIBLE', now: T0 + 4000 });
+    expect(quick.data.activeSession!.awayMs).toBe(0);
+    const paused = run(
+      start(),
+      { type: 'TOGGLE_PAUSE', now: T0 + 1000 },
+      { type: 'TAB_HIDDEN', now: T0 + 2000 },
+      { type: 'TAB_VISIBLE', now: T0 + 20_000 },
+    );
+    expect(paused.data.activeSession!.awayMs).toBe(0);
+  });
+
+  it('initialState restores a running session paused with remaining time preserved', () => {
+    const running = start().data;
+    const s = initialState(running, T0 + 10 * MIN);
+    const t = s.data.activeSession!.timer;
+    expect(s.view).toBe('focus');
+    expect(isRunning(t)).toBe(false);
+    expect(remainingMs(t, T0 + 99 * MIN)).toBe(15 * MIN);
+  });
+
+  it('initialState restores a break session to the break view', () => {
+    const data = toBreak(start(), T0 + 25 * MIN).data;
+    expect(initialState(data, T0 + 26 * MIN).view).toBe('break');
+  });
+
+  it('break finishing stays on break with the timer stopped at 0', () => {
+    const s = run(toBreak(start(), T0 + 25 * MIN), { type: 'TICK', now: T0 + 31 * MIN });
+    expect(s.view).toBe('break');
+    const t = s.data.activeSession!.timer;
+    expect(isRunning(t)).toBe(false);
+    expect(remainingMs(t, T0 + 99 * MIN)).toBe(0);
+  });
+
+  it('settings, playlists, import and navigation', () => {
+    let s = initialState(emptyData(), T0);
+    s = run(s, { type: 'UPDATE_SETTINGS', patch: { workMin: 50 } });
+    expect(s.data.settings.workMin).toBe(50);
+    const pl = { id: 'x', spotifyUrl: 'u', uri: 'spotify:playlist:x', title: 't', coverUrl: null };
+    s = run(s, { type: 'ADD_PLAYLIST', playlist: pl });
+    expect(s.data.playlists).toHaveLength(1);
+    s = run(s, { type: 'REMOVE_PLAYLIST', id: 'x' });
+    expect(s.data.playlists).toHaveLength(0);
+    expect(run(s, { type: 'NAVIGATE', view: 'history' }).view).toBe('history');
+    expect(run(s, { type: 'IMPORT', data: emptyData() }).view).toBe('start');
+  });
+});
