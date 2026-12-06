@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useApp } from '../state/AppContext'
+import { useShortcuts } from '../hooks/useShortcuts'
 import { exportData, importData } from '../lib/storage'
 import type { Settings } from '../lib/types'
 import './views.css'
@@ -21,6 +22,7 @@ function localDate(d: Date): string {
 
 export default function SettingsView() {
   const { state, dispatch } = useApp()
+  useShortcuts({ Escape: () => dispatch({ type: 'NAVIGATE', view: 'start' }) }, true)
   const { settings, playlists } = state.data
   const [drafts, setDrafts] = useState<Partial<Record<NumberKey, string>>>({})
   const [importError, setImportError] = useState<string | null>(null)

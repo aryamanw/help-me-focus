@@ -38,6 +38,14 @@ describe('HistoryView', () => {
     expect(screen.getByLabelText('Task')).toBeInTheDocument()
   })
 
+  it('Escape goes back to the timer', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: 'History' }))
+    await user.keyboard('{Escape}')
+    expect(screen.getByLabelText('Task')).toBeInTheDocument()
+  })
+
   it('shows a populated tile', async () => {
     const now = Date.now()
     seed([

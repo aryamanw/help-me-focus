@@ -28,6 +28,12 @@ describe('SettingsView', () => {
     vi.restoreAllMocks()
   })
 
+  it('Escape goes back to the timer', async () => {
+    const user = await openSettings()
+    await user.keyboard('{Escape}')
+    expect(screen.getByLabelText('Task')).toBeInTheDocument()
+  })
+
   it('changing work minutes updates settings', async () => {
     const user = await openSettings()
     const input = screen.getByLabelText('Work (min)')

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useApp } from '../state/AppContext'
+import { useShortcuts } from '../hooks/useShortcuts'
 import { summarize } from '../lib/history'
 import './views.css'
 
@@ -33,6 +34,7 @@ function formatFocused(ms: number): string {
 
 export default function HistoryView() {
   const { state, dispatch } = useApp()
+  useShortcuts({ Escape: () => dispatch({ type: 'NAVIGATE', view: 'start' }) }, true)
   const sessions = state.data.sessions
   const [now] = useState(() => Date.now())
   const summary = useMemo(() => summarize(sessions, now), [sessions, now])

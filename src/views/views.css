@@ -45,7 +45,7 @@ button:disabled { opacity: 0.4; cursor: default; }
   color: var(--muted);
   outline: none;
 }
-.focus__task--input::placeholder { color: var(--muted); opacity: 0.5; }
+.focus__task--input::placeholder { color: var(--muted); opacity: 0.75; }
 .focus__task--input:hover,
 .focus__task--input:focus { border-bottom-color: rgba(239, 230, 218, 0.2); color: var(--fg); }
 .focus__meta { font-family: var(--mono); font-size: 13px; opacity: 0.5; margin-top: 20px; }
@@ -83,6 +83,7 @@ button:disabled { opacity: 0.4; cursor: default; }
   height: 28px;
   display: flex;
   justify-content: center;
+  align-items: center;
   gap: 28px;
   font-family: var(--mono);
   font-size: 12px;
