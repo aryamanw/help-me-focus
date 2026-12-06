@@ -113,4 +113,14 @@ describe('BreakView', () => {
     expect(screen.queryByRole('button', { name: 'start now' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Continue: Write intro' })).toBeInTheDocument()
   })
+
+  it('Enter on a Tab-focused "switch task" only switches task', async () => {
+    const user = userEvent.setup()
+    setup()
+    screen.getByRole('button', { name: 'switch task' }).focus()
+    await user.keyboard('{Enter}')
+    expect(screen.queryByText(/session 2 of 4/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Continue/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /start/i })).toBeInTheDocument()
+  })
 })

@@ -8,6 +8,7 @@ function Probe({ map, enabled = true }: { map: Map; enabled?: boolean }) {
   useShortcuts(map, enabled);
   return (
     <div>
+      <button type="button">btn</button>
       <input aria-label="field" />
       <textarea aria-label="notes" />
       <div contentEditable suppressContentEditableWarning aria-label="editable">
@@ -103,5 +104,20 @@ describe('useShortcuts', () => {
     fireEvent.keyDown(window, { key: 'n' });
     expect(first).not.toHaveBeenCalled();
     expect(second).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips Enter and Space on a focused button but keeps N and Escape', () => {
+    const map = { ' ': vi.fn(), Enter: vi.fn(), n: vi.fn(), Escape: vi.fn() };
+    render(<Probe map={map} />);
+    const btn = screen.getByRole('button', { name: 'btn' });
+    btn.focus();
+    fireEvent.keyDown(btn, { key: 'Enter' });
+    fireEvent.keyDown(btn, { key: ' ' });
+    expect(map.Enter).not.toHaveBeenCalled();
+    expect(map[' ']).not.toHaveBeenCalled();
+    fireEvent.keyDown(btn, { key: 'n' });
+    fireEvent.keyDown(btn, { key: 'Escape' });
+    expect(map.n).toHaveBeenCalledTimes(1);
+    expect(map.Escape).toHaveBeenCalledTimes(1);
   });
 });

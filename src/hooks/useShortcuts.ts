@@ -13,6 +13,14 @@ function isTextTarget(target: EventTarget | null): target is HTMLElement {
   );
 }
 
+// Enter/Space on these natively activate them; the global shortcut must stay out of the way.
+function isActivatable(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    target.closest('button, a, select, summary, [role="button"]') !== null
+  );
+}
+
 export function useShortcuts(map: ShortcutMap, enabled: boolean): void {
   const mapRef = useRef(map);
 
@@ -38,6 +46,8 @@ export function useShortcuts(map: ShortcutMap, enabled: boolean): void {
       }
 
       if (inText) return;
+
+      if ((event.key === ' ' || event.key === 'Enter') && isActivatable(event.target)) return;
 
       if (event.key === ' ') {
         event.preventDefault();
