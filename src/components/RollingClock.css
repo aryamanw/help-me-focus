@@ -1,0 +1,39 @@
+.rclock {
+  position: relative;
+  display: inline-flex;
+  font-variant-numeric: tabular-nums;
+}
+
+.rclock__cell {
+  position: relative;
+  display: inline-block;
+  /* The roll fades out over the padding instead of being cut at a hard edge, so the blur stays soft
+     and nothing spills onto the task line. The fade sits outside the glyph, so resting digits are
+     untouched. */
+  padding: 0.22em 0;
+  margin: -0.22em 0;
+  -webkit-mask-image: linear-gradient(transparent, #000 0.22em, #000 calc(100% - 0.22em), transparent);
+  mask-image: linear-gradient(transparent, #000 0.22em, #000 calc(100% - 0.22em), transparent);
+}
+
+.rclock__now {
+  display: inline-block;
+}
+
+.rclock__was {
+  position: absolute;
+  inset: 0.22em 0 auto 0;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* The full time for assistive tech (and text queries); the split digits are presentation. */
+.rclock__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

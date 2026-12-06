@@ -9,6 +9,7 @@ import CornerNav from '../components/CornerNav'
 import TaskLine from '../components/TaskLine'
 import ParkedChip from '../components/ParkedChip'
 import MusicDeck from '../components/MusicDeck'
+import RollingClock from '../components/RollingClock'
 import { elapsedMs, formatMs, isRunning, remainingMs } from '../lib/timer'
 import './views.css'
 
@@ -144,7 +145,7 @@ export default function FocusView() {
       {note && <SoftNote key={note.key} text={note.text} />}
       <CornerNav dimmed={!idle} />
       <div className="focus__left">
-        <div className="focus__clock">{formatMs(left)}</div>
+        <RollingClock className="focus__clock" text={formatMs(left)} rollKey={act?.sessionId ?? 'idle'} />
         <TaskLine
           idle={idle}
           value={act ? act.task : task}

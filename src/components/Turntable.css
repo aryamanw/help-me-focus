@@ -26,12 +26,8 @@
   height: 100%;
   border-radius: 50%;
   background: repeating-radial-gradient(circle, #1b1b1b 0 2px, #262626 2px 4px);
-  animation: spin 1.8s linear infinite;
-  animation-play-state: paused;
-}
-
-.record--spinning {
-  animation-play-state: running;
+  /* Rotation is driven from JS (Turntable.tsx) so the platter spins up and coasts down. */
+  will-change: transform;
 }
 
 .record__label {
@@ -92,13 +88,16 @@
   right: calc(var(--tt-size) * 0.05);
   width: 0;
   height: 0;
-  transform: rotate(0deg); /* swung off the record */
+  /* Rotation (0deg off the record, 28deg in the groove) is set by GSAP. */
   transform-origin: 0 0;
-  transition: transform 600ms ease-in-out;
+  /* 0 = resting, 1 = lifted toward the viewer: shadow grows and softens, arm scales slightly. */
+  --lift: 0;
 }
 
-.tonearm--down {
-  transform: rotate(28deg); /* resting on the record */
+.tonearm__arm,
+.tonearm__head {
+  transform: scale(calc(1 + var(--lift) * 0.08));
+  transform-origin: 50% 0;
 }
 
 .tonearm__pivot {
@@ -120,7 +119,8 @@
   height: calc(var(--tt-size) * 0.6);
   border-radius: calc(var(--tt-size) * 0.018);
   background: var(--muted);
-  box-shadow: 2px 3px 8px rgba(0, 0, 0, 0.45);
+  box-shadow: calc(2px + var(--lift) * 10px) calc(3px + var(--lift) * 14px) calc(8px + var(--lift) * 14px)
+    rgba(0, 0, 0, calc(0.45 - var(--lift) * 0.15));
 }
 
 .tonearm__head {
@@ -131,17 +131,7 @@
   height: calc(var(--tt-size) * 0.09);
   border-radius: 3px;
   background: #78716c;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5);
+  box-shadow: calc(var(--lift) * 8px) calc(2px + var(--lift) * 12px) calc(5px + var(--lift) * 12px)
+    rgba(0, 0, 0, calc(0.5 - var(--lift) * 0.15));
 }
 
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .record {
-    animation: none;
-  }
-}

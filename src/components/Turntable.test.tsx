@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import Turntable from './Turntable'
+import { gsap } from '../lib/gsap'
 
 describe('Turntable', () => {
   it('adds spinning classes when spinning', () => {
@@ -29,5 +30,24 @@ describe('Turntable', () => {
     )
     expect(container.querySelector('img.record__cover')).toHaveAttribute('src', 'https://example.com/c.jpg')
     expect(screen.queryByText('LOFI')).toBeNull()
+  })
+
+  describe('motion', () => {
+    const armRotation = (c: HTMLElement) => Number(gsap.getProperty(c.querySelector('.tonearm'), 'rotation'))
+
+    afterEach(() => vi.unstubAllGlobals())
+
+    it('mounts with the arm already in the groove when playing (no needle drop on load)', () => {
+      const { container } = render(<Turntable spinning coverUrl={null} label="LOFI" />)
+      expect(armRotation(container)).toBe(28)
+    })
+
+    it('under reduced motion, snaps the arm to the new state instead of choreographing it', () => {
+      vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), media: q, addEventListener() {}, removeEventListener() {} }))
+      const { container, rerender } = render(<Turntable spinning={false} coverUrl={null} label="LOFI" />)
+      expect(armRotation(container)).toBe(0)
+      rerender(<Turntable spinning coverUrl={null} label="LOFI" />)
+      expect(armRotation(container)).toBe(28)
+    })
   })
 })
