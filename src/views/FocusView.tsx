@@ -121,7 +121,9 @@ export default function FocusView() {
 
   const togglePause = () => {
     dispatch({ type: 'TOGGLE_PAUSE', now: Date.now() })
-    if (running) spotify.pause()
+    // Pausing always clears queued play; resuming plays only a still-existing playlist.
+    const hasMusic = act ? playlists.some((p) => p.id === act.playlistId) : false
+    if (running || !hasMusic) spotify.pause()
     else spotify.play()
   }
 

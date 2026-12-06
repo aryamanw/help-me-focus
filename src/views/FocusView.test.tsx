@@ -130,6 +130,8 @@ describe('FocusView', () => {
   })
 
   it('Space toggles paused label and music', async () => {
+    seed()
+    harnessPlaylistId = 'p1'
     const user = userEvent.setup()
     await setup()
     expect(screen.queryByText(/paused/)).not.toBeInTheDocument()
@@ -139,6 +141,29 @@ describe('FocusView', () => {
     await user.keyboard(' ')
     expect(screen.queryByText(/paused/)).not.toBeInTheDocument()
     expect(spotify.play).toHaveBeenCalled()
+  })
+
+  it('keeps No music silent after pause and resume', async () => {
+    seed()
+    const user = userEvent.setup()
+    await setup()
+    await user.keyboard(' ')
+    expect(screen.getByText(/paused/)).toBeInTheDocument()
+    expect(spotify.pause).toHaveBeenCalled()
+    await user.keyboard(' ')
+    expect(screen.queryByText(/paused/)).not.toBeInTheDocument()
+    expect(spotify.play).not.toHaveBeenCalled()
+  })
+
+  it('keeps a removed playlist silent after pause and resume', async () => {
+    seed()
+    harnessPlaylistId = 'gone'
+    const user = userEvent.setup()
+    await setup()
+    await user.keyboard(' ')
+    await user.keyboard(' ')
+    expect(screen.queryByText(/paused/)).not.toBeInTheDocument()
+    expect(spotify.play).not.toHaveBeenCalled()
   })
 
   it('turntable spins when spotify isPlaying', async () => {
