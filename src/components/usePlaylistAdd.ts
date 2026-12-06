@@ -33,5 +33,10 @@ export function usePlaylistAdd(onAdded: (id: string) => void) {
     }
   }
 
-  return { link, setLink, error, busy, add }
+  const reset = () => {
+    setLinkState('')
+    setError(null)
+  }
+
+  return { link, setLink, error, busy, add, reset }
 }

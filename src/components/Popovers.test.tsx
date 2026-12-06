@@ -1,5 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useRef } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppProvider, useApp } from '../state/AppContext'
 import { INVALID_LINK_MSG } from '../lib/playlist'
@@ -112,6 +113,67 @@ describe('popovers', () => {
     expect(onClose).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: 'outside' }))
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('pointerdown on the trigger does not count as outside', async () => {
+    const onClose = vi.fn()
+    function Host() {
+      const ref = useRef<HTMLButtonElement>(null)
+      return (
+        <div>
+          <button ref={ref}>trigger</button>
+          <button>other</button>
+          <Popover open onClose={onClose} anchor="right" label="Test" triggerRef={ref}>
+            <button>inside</button>
+          </Popover>
+        </div>
+      )
+    }
+    render(<Host />)
+    await userEvent.click(screen.getByRole('button', { name: 'trigger' }))
+    expect(onClose).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'other' }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('restores focus to the previously focused element on close', () => {
+    const { rerender } = render(
+      <div>
+        <button>trigger</button>
+        <Popover open={false} onClose={() => {}} anchor="right" label="Test">
+          <button>inside</button>
+        </Popover>
+      </div>,
+    )
+    const trigger = screen.getByRole('button', { name: 'trigger' })
+    trigger.focus()
+    const ui = (open: boolean) => (
+      <div>
+        <button>trigger</button>
+        <Popover open={open} onClose={() => {}} anchor="right" label="Test">
+          <button>inside</button>
+        </Popover>
+      </div>
+    )
+    rerender(ui(true))
+    expect(screen.getByRole('dialog')).toHaveFocus()
+    rerender(ui(false))
+    expect(trigger).toHaveFocus()
+  })
+
+  it('PlaylistPopover clears link and error when closed', async () => {
+    const ui = (open: boolean) => (
+      <AppProvider>
+        <PlaylistPopover open={open} onClose={() => {}} value={null} onPick={() => {}} />
+      </AppProvider>
+    )
+    const { rerender } = render(ui(true))
+    await userEvent.type(screen.getByPlaceholderText('Paste a Spotify link'), 'nonsense{Enter}')
+    await screen.findByText(INVALID_LINK_MSG)
+    rerender(ui(false))
+    rerender(ui(true))
+    expect(screen.getByPlaceholderText('Paste a Spotify link')).toHaveValue('')
+    expect(screen.queryByText(INVALID_LINK_MSG)).not.toBeInTheDocument()
   })
 
   it('ParkedPopover toggles thought', async () => {

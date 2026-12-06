@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { useApp } from '../state/AppContext'
 import Popover from './Popover'
 import { usePlaylistAdd } from './usePlaylistAdd'
@@ -11,7 +12,12 @@ interface PlaylistPopoverProps {
 
 export default function PlaylistPopover({ open, onClose, value, onPick }: PlaylistPopoverProps) {
   const { state } = useApp()
-  const { link, setLink, error, busy, add } = usePlaylistAdd(onPick)
+  const { link, setLink, error, busy, add, reset } = usePlaylistAdd(onPick)
+
+  useEffect(() => {
+    if (!open) reset()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
 
   return (
     <Popover open={open} onClose={onClose} anchor="right" label="Playlists">

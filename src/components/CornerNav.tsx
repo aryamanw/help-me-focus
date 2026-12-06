@@ -23,7 +23,7 @@ function Icon({ children }: { children: ReactNode }) {
 export default function CornerNav({ dimmed }: { dimmed: boolean }) {
   const { dispatch } = useApp()
   return (
-    <nav className="corner-nav" style={{ opacity: dimmed ? 0.15 : undefined }}>
+    <nav aria-label="App" className="corner-nav" style={{ opacity: dimmed ? 0.15 : undefined }}>
       <button
         type="button"
         className="corner-nav__btn"

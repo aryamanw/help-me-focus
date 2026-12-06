@@ -1,6 +1,5 @@
 .popover {
-  position: fixed;
-  top: 72px;
+  position: absolute;
   z-index: 30;
   box-sizing: border-box;
   width: 280px;
@@ -16,22 +15,33 @@
   animation: popover-in 180ms ease both;
 }
 
+.popover--right,
+.popover--left {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
 .popover--right {
-  right: 16px;
+  left: calc(100% + 12px);
+}
+
+.popover--left {
+  right: calc(100% + 12px);
 }
 
 .popover--top-left {
-  left: 16px;
+  bottom: calc(100% + 8px);
+  left: 0;
 }
 
 @keyframes popover-in {
   from {
     opacity: 0;
-    transform: translateY(-4px);
+    translate: 0 4px;
   }
   to {
     opacity: 1;
-    transform: none;
+    translate: 0 0;
   }
 }
 

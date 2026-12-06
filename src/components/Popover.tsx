@@ -1,16 +1,17 @@
 import { useEffect, useRef } from 'react'
-import type { ReactNode } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import './popovers.css'
 
 interface PopoverProps {
   open: boolean
   onClose: () => void
-  anchor: 'right' | 'top-left'
+  anchor: 'right' | 'left' | 'top-left'
+  triggerRef?: RefObject<HTMLElement | null>
   label: string
   children: ReactNode
 }
 
-export default function Popover({ open, onClose, anchor, label, children }: PopoverProps) {
+export default function Popover({ open, onClose, anchor, label, triggerRef, children }: PopoverProps) {
   const ref = useRef<HTMLDivElement>(null)
   const onCloseRef = useRef(onClose)
   useEffect(() => {
@@ -19,6 +20,7 @@ export default function Popover({ open, onClose, anchor, label, children }: Popo
 
   useEffect(() => {
     if (!open) return
+    const previous = document.activeElement as HTMLElement | null
     ref.current?.focus()
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
@@ -27,7 +29,9 @@ export default function Popover({ open, onClose, anchor, label, children }: Popo
       onCloseRef.current()
     }
     const onPointer = (e: PointerEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onCloseRef.current()
+      const t = e.target as Node
+      if (ref.current?.contains(t) || triggerRef?.current?.contains(t)) return
+      onCloseRef.current()
     }
     // Document (not window) so stopPropagation keeps Escape from the window shortcut handler.
     document.addEventListener('keydown', onKey)
@@ -35,7 +39,9 @@ export default function Popover({ open, onClose, anchor, label, children }: Popo
     return () => {
       document.removeEventListener('keydown', onKey)
       document.removeEventListener('pointerdown', onPointer)
+      if (previous?.isConnected) previous.focus()
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
   if (!open) return null
