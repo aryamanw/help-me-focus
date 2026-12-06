@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { appReducer, initialState } from '../state/appReducer';
 import type { Action, AppState } from '../state/appReducer';
-import { loadData } from './storage';
+import { importData, loadData } from './storage';
 import { buildTools, getModelContext, registerTools, toolKey } from './webmcp';
 import type { ModelContextLike, WebMcpTool } from './webmcp';
 
@@ -171,6 +171,37 @@ describe('tool execution', () => {
     const h = harness(initialState(data, T0));
     const out = JSON.parse(await h.run('get-recent-sessions', { limit: 2 }));
     expect(out.map((r: { task: string }) => r.task)).toEqual(['task 3', 'task 2']);
+  });
+});
+
+describe('imported records', () => {
+  it('accepted legacy records are returned by get-recent-sessions without throwing', async () => {
+    const r = importData(
+      JSON.stringify({
+        schemaVersion: 1,
+        playlists: [],
+        parkedThoughts: [],
+        sessions: [
+          { id: 's1', task: '', startedAt: 5, endedAt: 9, plannedMinutes: 25, focusedMs: 4, completed: false, reflection: null, awayMs: 0, awayCount: 0, playlistId: null },
+        ],
+      }),
+    );
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const h = harness(initialState(r.data, T0));
+    const out = JSON.parse(await h.run('get-recent-sessions'));
+    expect(out).toHaveLength(1);
+    expect(out[0].task).toBe('');
+  });
+
+  it('rejects a session whose date cannot be formatted', () => {
+    const r = importData(
+      JSON.stringify({
+        schemaVersion: 1, playlists: [], parkedThoughts: [],
+        sessions: [{ id: 's1', task: 'x', startedAt: 1e300, endedAt: 1e300, plannedMinutes: 25, focusedMs: 4, completed: false, reflection: null, awayMs: 0, awayCount: 0, playlistId: null }],
+      }),
+    );
+    expect(r.ok).toBe(false);
   });
 });
 

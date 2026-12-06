@@ -137,3 +137,87 @@ describe('storage', () => {
     expect(loadData().settings.lastPlaylistId).toBe('p1');
   });
 });
+
+describe('record validation', () => {
+  const base = () => JSON.parse(exportData(sample()));
+  const rejects = (mutate: (raw: Record<string, any>) => void) => {
+    const raw = base();
+    mutate(raw);
+    expect(importData(JSON.stringify(raw)).ok).toBe(false);
+  };
+
+  it('rejects a null session before replacing current data', () => {
+    expect(importData(JSON.stringify({ schemaVersion: 1, playlists: [], parkedThoughts: [], sessions: [null] })).ok).toBe(false);
+  });
+
+  it('rejects malformed playlists and thoughts', () => {
+    rejects((r) => { r.playlists[0].title = 5; });
+    rejects((r) => { r.playlists[0].coverUrl = 3; });
+    rejects((r) => { r.playlists = [null]; });
+    rejects((r) => { r.parkedThoughts[0].done = 'no'; });
+    rejects((r) => { r.parkedThoughts[0].createdAt = -1; });
+    rejects((r) => { r.parkedThoughts = [42]; });
+  });
+
+  it('rejects invalid session values', () => {
+    rejects((r) => { r.sessions[0].reflection = 'great'; });
+    rejects((r) => { r.sessions[0].focusedMs = -5; });
+    rejects((r) => { r.sessions[0].awayCount = 1.5e400; });
+    rejects((r) => { r.sessions[0].startedAt = 9e15; });
+    rejects((r) => { r.sessions[0].completed = 1; });
+    rejects((r) => { r.sessions[0].playlistId = 7; });
+  });
+
+  it('rejects an invalid active session', () => {
+    const active = {
+      task: 'x', playlistId: null, cycleIndex: 0, sessionId: 's', awayMs: 0, awayCount: 0, startedAt: 1, savedAt: 2,
+      timer: { phase: 'work', durationMs: 1000, runningSince: null, accumulatedMs: 0 },
+    };
+    rejects((r) => { r.activeSession = { ...active, timer: { ...active.timer, phase: 'nap' } }; });
+    rejects((r) => { r.activeSession = { ...active, sessionId: 4 }; });
+    rejects((r) => { r.activeSession = { ...active, timer: { ...active.timer, durationMs: Infinity } }; });
+    rejects((r) => { r.activeSession = { ...active, awayMs: -1 }; });
+    rejects((r) => { r.activeSession = 'nope'; });
+  });
+
+  it('accepts empty task text and legacy active sessions without savedAt', () => {
+    const raw = base();
+    raw.sessions[0].task = '';
+    raw.settings = { workMin: 20 };
+    raw.activeSession = {
+      task: '', playlistId: null, cycleIndex: 0, sessionId: 's', awayMs: 0, awayCount: 0, startedAt: 1,
+      timer: { phase: 'shortBreak', durationMs: 1000, runningSince: 5, accumulatedMs: 0 },
+    };
+    const r = importData(JSON.stringify(raw));
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.data.settings.checkInEnabled).toBe(true);
+      expect(r.data.activeSession?.savedAt).toBeUndefined();
+      expect(r.data.sessions[0].task).toBe('');
+    }
+  });
+
+  it('does not copy unknown properties', () => {
+    const raw = base();
+    raw.sessions[0].extra = 'x';
+    const r = importData(JSON.stringify(raw));
+    expect(r.ok && 'extra' in r.data.sessions[0]).toBe(false);
+  });
+
+  it('keeps valid stored records and drops malformed siblings', () => {
+    const d = sample();
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({
+        ...d,
+        sessions: [null, d.sessions[0], { ...d.sessions[0], id: 's2', reflection: 'bad' }],
+        playlists: ['x', d.playlists[0]],
+        parkedThoughts: [{ id: 1 }, d.parkedThoughts[0]],
+      }),
+    );
+    const loaded = loadData();
+    expect(loaded.sessions).toEqual(d.sessions);
+    expect(loaded.playlists).toEqual(d.playlists);
+    expect(loaded.parkedThoughts).toEqual(d.parkedThoughts);
+  });
+});

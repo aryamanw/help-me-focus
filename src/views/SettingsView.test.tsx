@@ -106,6 +106,21 @@ describe('SettingsView', () => {
     expect(stored().settings.checkInEnabled).toBe(false)
   })
 
+  it('importing a file with a malformed record shows an error without confirming or replacing', async () => {
+    const confirm = vi.fn(() => true)
+    vi.stubGlobal('confirm', confirm)
+    const user = await openSettings()
+    await user.click(screen.getByLabelText('Halfway check-in'))
+    await waitFor(() => expect(stored().settings.checkInEnabled).toBe(false))
+    const bad = { schemaVersion: 1, settings: { workMin: 40 }, playlists: [], parkedThoughts: [], sessions: [null] }
+    const file = new File([JSON.stringify(bad)], 'bad.json', { type: 'application/json' })
+    await user.upload(screen.getByLabelText('Import data'), file)
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(confirm).not.toHaveBeenCalled()
+    expect(stored().settings.checkInEnabled).toBe(false)
+    expect(stored().settings.workMin).toBe(25)
+  })
+
   it('importing a valid file replaces data after confirm', async () => {
     vi.stubGlobal('confirm', vi.fn(() => true))
     await openSettings()
