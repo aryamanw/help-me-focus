@@ -1,0 +1,61 @@
+import { useEffect, useRef } from 'react';
+
+export type ShortcutKey = 'n' | ' ' | 'Escape' | 'Enter';
+export type ShortcutMap = Partial<Record<ShortcutKey, () => void>>;
+
+function isTextTarget(target: EventTarget | null): target is HTMLElement {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') return true;
+  // jsdom does not implement isContentEditable, so check the attribute as well.
+  return (
+    target.isContentEditable ||
+    target.closest('[contenteditable]:not([contenteditable="false"])') !== null
+  );
+}
+
+export function useShortcuts(map: ShortcutMap, enabled: boolean): void {
+  const mapRef = useRef(map);
+
+  useEffect(() => {
+    mapRef.current = map;
+  });
+
+  useEffect(() => {
+    if (!enabled) return;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+
+      const inText = isTextTarget(event.target);
+
+      if (event.key === 'Escape') {
+        if (inText) {
+          (event.target as HTMLElement).blur();
+          return;
+        }
+        mapRef.current.Escape?.();
+        return;
+      }
+
+      if (inText) return;
+
+      if (event.key === ' ') {
+        event.preventDefault();
+        mapRef.current[' ']?.();
+        return;
+      }
+
+      if (event.key === 'Enter') {
+        mapRef.current.Enter?.();
+        return;
+      }
+
+      if (event.key.toLowerCase() === 'n') {
+        mapRef.current.n?.();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [enabled]);
+}
