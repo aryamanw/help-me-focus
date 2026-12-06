@@ -149,7 +149,8 @@ function toActiveSession(v: unknown): ActiveSession | null {
     !str(v.sessionId) ||
     !amount(v.awayMs) ||
     !amount(v.awayCount) ||
-    !stamp(v.startedAt)
+    !stamp(v.startedAt) ||
+    (v.hiddenSince != null && !stamp(v.hiddenSince))
   ) {
     return null;
   }
@@ -162,6 +163,7 @@ function toActiveSession(v: unknown): ActiveSession | null {
     awayMs: v.awayMs,
     awayCount: v.awayCount,
     startedAt: v.startedAt,
+    hiddenSince: v.hiddenSince ?? null,
   } as ActiveSession;
   // Legacy saves lack savedAt; consumers fall back to load time when it is absent.
   if (stamp(v.savedAt)) session.savedAt = v.savedAt;

@@ -60,6 +60,27 @@ function withActive(s: AppState, active: ActiveSession | null): AppState {
   return { ...s, data: { ...s.data, activeSession: active } };
 }
 
+// Keep the runtime tracker and the persisted totals and open interval in step.
+function withAway(s: AppState, away: AwayState): AppState {
+  if (away === s.away) return s;
+  const a = s.data.activeSession;
+  const next = { ...s, away };
+  return a
+    ? {
+        ...next,
+        data: {
+          ...s.data,
+          activeSession: {
+            ...a,
+            awayMs: away.awayMs,
+            awayCount: away.awayCount,
+            hiddenSince: away.hiddenSince,
+          },
+        },
+      }
+    : next;
+}
+
 function withTimer(s: AppState, timer: TimerState): AppState {
   const a = s.data.activeSession;
   return a ? withActive(s, { ...a, timer }) : s;
@@ -80,6 +101,7 @@ function freshWork(
     sessionId: newId(),
     awayMs: 0,
     awayCount: 0,
+    hiddenSince: null,
     startedAt: now,
     savedAt: now,
   };
@@ -128,19 +150,13 @@ function finishWork(s: AppState, now: number): AppState {
   };
   const stopped: TimerState = { ...a.timer, runningSince: null, accumulatedMs: focusedMs };
   // Persist the ended session now; reflection later updates this record in place.
-  const next = withActive(s, {
-    ...a,
-    timer: stopped,
-    awayMs: away.awayMs,
-    awayCount: away.awayCount,
-  });
+  const next = withAway(withActive(s, { ...a, timer: stopped }), away);
   return {
     ...next,
     data: { ...next.data, sessions: upsertSession(s.data.sessions, pending) },
     view: 'reflection',
     confirmingEnd: false,
     pendingSession: pending,
-    away,
   };
 }
 
@@ -172,7 +188,12 @@ export function appReducer(s: AppState, a: Action): AppState {
       const act = s.data.activeSession;
       if (!act || (s.view !== 'focus' && s.view !== 'break')) return s;
       const t = act.timer;
-      return withTimer(s, isRunning(t) ? pauseTimer(t, a.now) : resumeTimer(t, a.now));
+      if (!isRunning(t)) return withTimer(s, resumeTimer(t, a.now));
+      // Pausing closes any open absence, so paused time is never counted as away.
+      const paused = withTimer(s, pauseTimer(t, a.now));
+      return s.away.hiddenSince === null
+        ? paused
+        : withAway(paused, onVisible(s.away, boundedNow(s, a.now)));
     }
 
     case 'REQUEST_END':
@@ -248,18 +269,11 @@ export function appReducer(s: AppState, a: Action): AppState {
       const act = s.data.activeSession;
       const tracking =
         !!act && s.view === 'focus' && act.timer.phase === 'work' && isRunning(act.timer);
-      return { ...s, away: onHidden(s.away, a.now, tracking) };
+      return withAway(s, onHidden(s.away, a.now, tracking));
     }
 
-    case 'TAB_VISIBLE': {
-      const act = s.data.activeSession;
-      const away = onVisible(s.away, boundedNow(s, a.now));
-      if (!act) return { ...s, away };
-      return {
-        ...withActive(s, { ...act, awayMs: away.awayMs, awayCount: away.awayCount }),
-        away,
-      };
-    }
+    case 'TAB_VISIBLE':
+      return withAway(s, onVisible(s.away, boundedNow(s, a.now)));
 
     case 'ADD_PLAYLIST':
       return {
@@ -318,7 +332,18 @@ export function initialState(data: AppData, now: number): AppState {
   // A timer already past its deadline at the checkpoint stops at the deadline.
   const deadline = completionAt(act.timer);
   const stopAt = deadline === null ? savedAt : Math.min(savedAt, deadline);
-  const restored: ActiveSession = { ...act, savedAt, timer: pauseTimer(act.timer, stopAt) };
+  // Fold an absence still open at the last save through the same cutoff, then clear it.
+  const pendingAway = { ...initialAway(act.awayMs, act.awayCount), hiddenSince: act.hiddenSince ?? null };
+  const closed = onVisible(pendingAway, stopAt);
+  const restoredAway: AwayState = { ...closed, lastAwayMs: null };
+  const restored: ActiveSession = {
+    ...act,
+    savedAt,
+    awayMs: restoredAway.awayMs,
+    awayCount: restoredAway.awayCount,
+    hiddenSince: null,
+    timer: pauseTimer(act.timer, stopAt),
+  };
   const hasRecord = data.sessions.some((r) => r.id === act.sessionId);
   if (deadline !== null && deadline <= savedAt && act.timer.phase === 'work' && !hasRecord) {
     // Expired at the checkpoint: end the session at its deadline, so closed time adds nothing.
@@ -329,7 +354,7 @@ export function initialState(data: AppData, now: number): AppState {
         view: 'focus',
         confirmingEnd: false,
         pendingSession: null,
-        away: initialAway(act.awayMs, act.awayCount),
+        away: pendingAway,
       },
       deadline,
     );
@@ -344,6 +369,6 @@ export function initialState(data: AppData, now: number): AppState {
     view: ended ? 'reflection' : restored.timer.phase === 'work' ? 'focus' : 'break',
     confirmingEnd: false,
     pendingSession: ended,
-    away: initialAway(restored.awayMs, restored.awayCount),
+    away: restoredAway,
   };
 }

@@ -75,6 +75,16 @@ function OwnedAppProvider({ children }: { children: ReactNode }) {
     return () => document.removeEventListener('visibilitychange', onChange);
   }, [awayTracking]);
 
+  // Work may start or resume while the tab is already hidden, with no visibilitychange to follow.
+  const { view, away } = state;
+  const timer = state.data.activeSession?.timer;
+  const workRunning = view === 'focus' && !!timer && timer.phase === 'work' && timer.runningSince !== null;
+  useEffect(() => {
+    if (awayTracking && workRunning && document.hidden && away.hiddenSince === null) {
+      dispatch({ type: 'TAB_HIDDEN', now: Date.now() });
+    }
+  }, [awayTracking, workRunning, away.hiddenSince]);
+
   return <AppContext.Provider value={{ state, dispatch }}>{children}</AppContext.Provider>;
 }
 

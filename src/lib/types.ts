@@ -61,6 +61,8 @@ export interface ActiveSession {
   startedAt: number;
   /** Wall-clock stamp of the last persist; a restored timer is paused here, not at load time. */
   savedAt: number;
+  /** Start of an unfinished tab absence; folded into the totals on restore. Legacy saves lack it. */
+  hiddenSince?: number | null;
 }
 
 export interface AppData {

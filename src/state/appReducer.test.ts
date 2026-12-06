@@ -348,4 +348,64 @@ describe('appReducer', () => {
       expect(r.data.activeSession!.timer.accumulatedMs).toBe(25 * MIN);
     });
   });
+  describe('ongoing absence across reload', () => {
+    const save = (s: AppState, savedAt: number): AppData => {
+      saveData({ ...s.data, activeSession: { ...s.data.activeSession!, savedAt } });
+      return loadData();
+    };
+    const hiddenAtOne = () => run(start(), { type: 'TAB_HIDDEN', now: T0 + MIN });
+
+    it('restores nine saved minutes away and clears the open interval', () => {
+      const s = hiddenAtOne();
+      expect(s.data.activeSession!.hiddenSince).toBe(T0 + MIN);
+      const restored = initialState(save(s, T0 + 10 * MIN), T0 + 70 * MIN);
+      expect(restored.away).toMatchObject({ awayMs: 9 * MIN, awayCount: 1, hiddenSince: null });
+      expect(restored.data.activeSession).toMatchObject({ awayMs: 9 * MIN, awayCount: 1, hiddenSince: null });
+      expect(isRunning(restored.data.activeSession!.timer)).toBe(false);
+    });
+
+    it('counts the absence once across repeated reloads', () => {
+      const first = initialState(save(hiddenAtOne(), T0 + 10 * MIN), T0 + 70 * MIN);
+      const second = initialState(save(first, T0 + 80 * MIN), T0 + 200 * MIN);
+      expect(second.away).toMatchObject({ awayMs: 9 * MIN, awayCount: 1, hiddenSince: null });
+      expect(second.data.activeSession).toMatchObject({ awayMs: 9 * MIN, awayCount: 1 });
+    });
+
+    it('closes the absence at load time when that precedes the save', () => {
+      const s = initialState(save(hiddenAtOne(), T0 + 10 * MIN), T0 + 5 * MIN);
+      expect(s.away.awayMs).toBe(4 * MIN);
+    });
+
+    it('applies the five-second threshold to a restored absence', () => {
+      const at = (ms: number) => initialState(save(hiddenAtOne(), T0 + MIN + ms), T0 + 99 * MIN).away;
+      expect(at(4_999)).toMatchObject({ awayMs: 0, awayCount: 0, hiddenSince: null });
+      expect(at(5_000)).toMatchObject({ awayMs: 5_000, awayCount: 1, hiddenSince: null });
+    });
+
+    it('closes at the work deadline when the saved timer already expired', () => {
+      const s = initialState(save(hiddenAtOne(), T0 + 40 * MIN), T0 + 90 * MIN);
+      expect(s.view).toBe('reflection');
+      expect(s.pendingSession).toMatchObject({ awayMs: 24 * MIN, awayCount: 1, endedAt: T0 + 25 * MIN });
+    });
+
+    it('pausing while hidden stops the absence and excludes paused time', () => {
+      const s = run(
+        hiddenAtOne(),
+        { type: 'TOGGLE_PAUSE', now: T0 + 3 * MIN },
+        { type: 'TOGGLE_PAUSE', now: T0 + 13 * MIN },
+        { type: 'TAB_VISIBLE', now: T0 + 14 * MIN },
+      );
+      expect(s.away.hiddenSince).toBeNull();
+      expect(s.data.activeSession).toMatchObject({ awayMs: 2 * MIN, awayCount: 1, hiddenSince: null });
+    });
+
+    it('keeps away totals on the record when reloading into Reflection', () => {
+      const s = run(hiddenAtOne(), { type: 'CONFIRM_END', now: T0 + 5 * MIN });
+      const restored = initialState(save(s, T0 + 5 * MIN), T0 + 9 * MIN);
+      expect(restored.view).toBe('reflection');
+      expect(restored.pendingSession).toMatchObject({ awayMs: 4 * MIN, awayCount: 1 });
+      expect(restored.data.activeSession).toMatchObject({ awayMs: 4 * MIN, awayCount: 1, hiddenSince: null });
+    });
+  });
+
 });

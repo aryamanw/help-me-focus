@@ -97,4 +97,33 @@ describe('AppProvider', () => {
     expect(await screen.findByText('A thoughts:')).toBeTruthy();
     expect(loadData().parkedThoughts).toEqual([]);
   });
+  it('starts an absence when work starts or resumes in an already hidden tab', async () => {
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    function Away() {
+      const { state, dispatch } = useApp();
+      return (
+        <div>
+          <span>{`hidden:${state.away.hiddenSince !== null}`}</span>
+          <button onClick={() => dispatch({ type: 'START_SESSION', task: 't', playlistId: null, now: Date.now() })}>
+            begin
+          </button>
+          <button onClick={() => dispatch({ type: 'TOGGLE_PAUSE', now: Date.now() })}>toggle</button>
+        </div>
+      );
+    }
+    render(
+      <AppProvider>
+        <Away />
+      </AppProvider>,
+    );
+    await userEvent.click(await screen.findByText('begin'));
+    expect(await screen.findByText('hidden:true')).toBeTruthy();
+    await userEvent.click(screen.getByText('toggle'));
+    expect(await screen.findByText('hidden:false')).toBeTruthy();
+    await userEvent.click(screen.getByText('toggle'));
+    expect(await screen.findByText('hidden:true')).toBeTruthy();
+    expect(loadData().activeSession?.hiddenSince).toEqual(expect.any(Number));
+    hidden.mockRestore();
+  });
+
 });

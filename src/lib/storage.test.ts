@@ -81,11 +81,22 @@ describe('storage', () => {
   it('preserves activeSession across save/load', () => {
     const d = sample();
     d.activeSession = {
-      task: 'write', playlistId: 'p1', cycleIndex: 2, sessionId: 's2', awayMs: 7000, awayCount: 1, startedAt: 5, savedAt: 150,
+      task: 'write', playlistId: 'p1', cycleIndex: 2, sessionId: 's2', awayMs: 7000, awayCount: 1, startedAt: 5, savedAt: 150, hiddenSince: 120,
       timer: { phase: 'work', durationMs: 1500000, runningSince: 100, accumulatedMs: 200 },
     };
     saveData(d);
     expect(loadData().activeSession).toEqual(d.activeSession);
+  });
+
+  it('loads a legacy active session without hiddenSince as null', () => {
+    const d = sample();
+    d.activeSession = {
+      task: 'w', playlistId: null, cycleIndex: 1, sessionId: 's', awayMs: 0, awayCount: 0, startedAt: 5, savedAt: 9,
+      timer: { phase: 'work', durationMs: 1000, runningSince: null, accumulatedMs: 0 },
+    };
+    saveData(d);
+    expect(loadData().activeSession).toMatchObject({ hiddenSince: null });
+    expect(importData(exportData(d)).ok).toBe(true);
   });
 
   it('importData rejects non-JSON', () => {
@@ -177,6 +188,7 @@ describe('record validation', () => {
     rejects((r) => { r.activeSession = { ...active, sessionId: 4 }; });
     rejects((r) => { r.activeSession = { ...active, timer: { ...active.timer, durationMs: Infinity } }; });
     rejects((r) => { r.activeSession = { ...active, awayMs: -1 }; });
+    rejects((r) => { r.activeSession = { ...active, hiddenSince: 'x' }; });
     rejects((r) => { r.activeSession = 'nope'; });
   });
 
