@@ -1,0 +1,138 @@
+.turntable {
+  --tt-size: 220px;
+  position: relative;
+  box-sizing: border-box;
+  width: calc(var(--tt-size) * 1.2);
+  height: calc(var(--tt-size) * 1.2);
+  padding: calc(var(--tt-size) * 0.1);
+  border-radius: calc(var(--tt-size) * 0.08);
+  background: linear-gradient(145deg, #2a2522, #171412);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.platter {
+  width: var(--tt-size);
+  height: var(--tt-size);
+  border-radius: 50%;
+  background: #0d0d0d;
+  box-shadow: 0 0 0 calc(var(--tt-size) * 0.02) #3a3532, 0 6px 24px rgba(0, 0, 0, 0.6);
+}
+
+.record {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle, #1b1b1b 0 2px, #262626 2px 4px);
+  animation: spin 1.8s linear infinite;
+  animation-play-state: paused;
+}
+
+.record--spinning {
+  animation-play-state: running;
+}
+
+.record__label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38%;
+  height: 38%;
+  overflow: hidden;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+  color: #1a0f08;
+  font-family: ui-monospace, monospace;
+  font-weight: 700;
+  font-size: calc(var(--tt-size) * 0.06);
+}
+
+.record__text {
+  max-width: 80%;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.record__cover {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.record__spindle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(var(--tt-size) * 0.03);
+  height: calc(var(--tt-size) * 0.03);
+  border-radius: 50%;
+  background: #0d0d0d;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.15);
+  transform: translate(-50%, -50%);
+}
+
+/* Pivot sits at the plinth's top-right corner; the arm hangs from it. */
+.tonearm {
+  position: absolute;
+  top: calc(var(--tt-size) * 0.04);
+  right: calc(var(--tt-size) * 0.05);
+  width: 0;
+  height: 0;
+  transform: rotate(8deg); /* swung off the record */
+  transform-origin: 0 0;
+  transition: transform 600ms ease-in-out;
+}
+
+.tonearm--down {
+  transform: rotate(28deg); /* resting on the record */
+}
+
+.tonearm__pivot {
+  position: absolute;
+  top: calc(var(--tt-size) * -0.05);
+  left: calc(var(--tt-size) * -0.05);
+  width: calc(var(--tt-size) * 0.1);
+  height: calc(var(--tt-size) * 0.1);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #d6d3d1, var(--muted));
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+.tonearm__arm {
+  position: absolute;
+  top: 0;
+  left: calc(var(--tt-size) * -0.018);
+  width: calc(var(--tt-size) * 0.036);
+  height: calc(var(--tt-size) * 0.6);
+  border-radius: calc(var(--tt-size) * 0.018);
+  background: var(--muted);
+  box-shadow: 2px 3px 8px rgba(0, 0, 0, 0.45);
+}
+
+.tonearm__head {
+  position: absolute;
+  top: calc(var(--tt-size) * 0.58);
+  left: calc(var(--tt-size) * -0.03);
+  width: calc(var(--tt-size) * 0.06);
+  height: calc(var(--tt-size) * 0.09);
+  border-radius: 3px;
+  background: #78716c;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .record {
+    animation: none;
+  }
+}
