@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useReducer, useRef } from 'react';
 import type { Dispatch, ReactNode } from 'react';
+import { useWebMcp } from '../hooks/useWebMcp';
 import { loadData, saveData } from '../lib/storage';
 import type { AppData } from '../lib/types';
 import { appReducer, initialState } from './appReducer';
@@ -21,6 +22,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(appReducer, undefined, () =>
     initialState(loadData(), Date.now()),
   );
+
+  useWebMcp(state, dispatch);
 
   const dataRef = useRef(state.data);
   dataRef.current = state.data;
