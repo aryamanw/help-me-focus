@@ -55,6 +55,12 @@ export default function PlaylistPicker({ value, onChange }: PlaylistPickerProps)
             setLink(e.target.value)
             setError(null)
           }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              if (link.trim() && !busy) void add()
+            }
+          }}
         />
         <button type="button" onClick={add} disabled={busy || !link.trim()}>
           Add

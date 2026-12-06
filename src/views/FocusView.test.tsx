@@ -1,8 +1,9 @@
 import { useEffect } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AppProvider, useApp } from '../state/AppContext'
+import type { Action } from '../state/appReducer'
 import FocusView from './FocusView'
 import StartView from './StartView'
 
@@ -19,10 +20,21 @@ const spotify = vi.hoisted(() => ({
 }))
 vi.mock('../spotify/SpotifyProvider', () => ({ useSpotify: () => spotify }))
 
+let send: (a: Action) => void = () => {}
+let startOffsetMs = 0
+let settingsPatch: Record<string, boolean> = {}
+
 function Harness() {
   const { state, dispatch } = useApp()
+  send = dispatch
   useEffect(() => {
-    dispatch({ type: 'START_SESSION', task: 'Write intro', playlistId: null, now: Date.now() })
+    dispatch({ type: 'UPDATE_SETTINGS', patch: settingsPatch })
+    dispatch({
+      type: 'START_SESSION',
+      task: 'Write intro',
+      playlistId: null,
+      now: Date.now() - startOffsetMs,
+    })
   }, [dispatch])
   if (state.view === 'focus') return <FocusView />
   if (state.view === 'reflection') return <h1>How did that go?</h1>
@@ -41,6 +53,9 @@ describe('FocusView', () => {
   beforeEach(() => {
     localStorage.clear()
     spotify.isPlaying = false
+    spotify.isPreview = false
+    startOffsetMs = 0
+    settingsPatch = {}
     spotify.pause.mockClear()
     spotify.play.mockClear()
   })
@@ -88,5 +103,40 @@ describe('FocusView', () => {
     spotify.isPlaying = true
     setup()
     expect(screen.getByRole('img', { name: 'Turntable, playing' })).toBeInTheDocument()
+  })
+
+  it('shows the halfway check-in once elapsed passes half', () => {
+    startOffsetMs = 13 * 60_000
+    setup()
+    expect(screen.getByText('Still on it?')).toBeInTheDocument()
+  })
+
+  it('does not show the check-in before halfway or when disabled', () => {
+    setup()
+    expect(screen.queryByText('Still on it?')).not.toBeInTheDocument()
+  })
+
+  it('does not show the check-in when disabled', () => {
+    startOffsetMs = 13 * 60_000
+    settingsPatch = { checkInEnabled: false }
+    setup()
+    expect(screen.queryByText('Still on it?')).not.toBeInTheDocument()
+  })
+
+  it('shows how long you were away after returning to the tab', () => {
+    setup()
+    const t = Date.now()
+    act(() => send({ type: 'TAB_HIDDEN', now: t }))
+    act(() => send({ type: 'TAB_VISIBLE', now: t + 6 * 60_000 - 1 }))
+    expect(screen.getByText('You were away 6 min')).toBeInTheDocument()
+  })
+
+  it('shows the preview hint once and records it as seen', () => {
+    spotify.isPreview = true
+    setup()
+    expect(
+      screen.getByText('Log into Spotify in this browser for full tracks.'),
+    ).toBeInTheDocument()
+    expect(JSON.stringify(Object.values(localStorage))).toContain('\\"previewHintSeen\\":true')
   })
 })

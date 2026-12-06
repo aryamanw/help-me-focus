@@ -60,4 +60,21 @@ describe('StartView', () => {
     expect(await screen.findByRole('option', { name: 'Lofi Beats' })).toBeInTheDocument()
     expect(screen.getByLabelText('Playlist')).toHaveDisplayValue('Lofi Beats')
   })
+
+  it('Enter in the paste box adds the link and does not start the session', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: true, json: async () => ({ title: 'Lofi Beats' }) }),
+    )
+    const user = userEvent.setup()
+    render(<App />)
+    await user.type(screen.getByLabelText('Task'), 'Write')
+    await user.type(
+      screen.getByLabelText('Paste a Spotify playlist or album link'),
+      'https://open.spotify.com/playlist/abc123{Enter}',
+    )
+    expect(await screen.findByRole('option', { name: 'Lofi Beats' })).toBeInTheDocument()
+    expect(screen.getByText('What are you doing right now?')).toBeInTheDocument()
+    expect(screen.queryByText('25:00')).not.toBeInTheDocument()
+  })
 })

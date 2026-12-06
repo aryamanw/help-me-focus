@@ -10,7 +10,7 @@ import { elapsedMs, formatMs, isRunning, remainingMs } from '../lib/timer'
 import './views.css'
 
 function hhmm(ms: number): string {
-  return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
+  return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 }
 
 function awayText(ms: number): string {
