@@ -2,3 +2,10 @@ node_modules
 dist
 .superpowers/
 .DS_Store
+logs
+*.log
+dist-ssr
+*.local
+.vscode/*
+!.vscode/extensions.json
+.idea

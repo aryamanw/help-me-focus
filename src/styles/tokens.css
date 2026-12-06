@@ -1,0 +1,16 @@
+:root {
+  --bg: #14110f;
+  --fg: #efe6da;
+  --accent-1: #c2410c;
+  --accent-2: #f59e0b;
+  --muted: #a8a29e;
+  --serif: Georgia, serif;
+  --mono: ui-monospace, monospace;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--serif);
+}
