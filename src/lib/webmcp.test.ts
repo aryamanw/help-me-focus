@@ -174,6 +174,18 @@ describe('tool execution', () => {
   });
 });
 
+describe('ended session before reflection', () => {
+  it('get-recent-sessions includes the ended session exactly once', async () => {
+    const h = harness();
+    await h.run('start-focus-session', { task: 'deep work' });
+    h.dispatch({ type: 'CONFIRM_END', now: T0 + 60_000 });
+    expect(h.state.view).toBe('reflection');
+    const out = JSON.parse(await h.run('get-recent-sessions'));
+    expect(out).toHaveLength(1);
+    expect(out[0].task).toBe('deep work');
+  });
+});
+
 describe('imported records', () => {
   it('accepted legacy records are returned by get-recent-sessions without throwing', async () => {
     const r = importData(

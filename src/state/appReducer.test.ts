@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { appReducer, initialState } from './appReducer';
 import type { Action, AppState } from './appReducer';
-import { DEFAULT_SETTINGS } from '../lib/storage';
+import { DEFAULT_SETTINGS, loadData, saveData } from '../lib/storage';
 import { remainingMs, isRunning } from '../lib/timer';
 import type { AppData } from '../lib/types';
 
@@ -235,5 +235,64 @@ describe('appReducer', () => {
     expect(run(s, { type: 'REMOVE_PLAYLIST', id: 'y' }).data.settings.lastPlaylistId).toBe('x');
     s = run(s, { type: 'REMOVE_PLAYLIST', id: 'x' });
     expect(s.data.settings.lastPlaylistId).toBeNull();
+  });
+
+  describe('ended sessions before reflection', () => {
+    const reload = (s: AppState, at: number) => {
+      localStorage.clear();
+      const a = s.data.activeSession!;
+      saveData({ ...s.data, activeSession: { ...a, savedAt: at } });
+      return initialState(loadData(), at + 5_000);
+    };
+
+    it('restores a manually ended session before reflection exactly once', () => {
+      const end = T0 + 5 * MIN;
+      const ended = run(start(), { type: 'CONFIRM_END', now: end });
+      expect(ended.data.sessions).toHaveLength(1);
+      const restored = reload(ended, end);
+      expect(restored.view).toBe('reflection');
+      expect(restored.data.sessions).toHaveLength(1);
+      expect(restored.pendingSession).toMatchObject({
+        completed: false,
+        focusedMs: 5 * MIN,
+        endedAt: end,
+      });
+    });
+
+    it('restores a naturally completed session before reflection', () => {
+      const end = T0 + 25 * MIN;
+      const restored = reload(run(start(), { type: 'TICK', now: end }), end);
+      expect(restored.view).toBe('reflection');
+      expect(restored.data.sessions).toHaveLength(1);
+      expect(restored.pendingSession).toMatchObject({ completed: true, focusedMs: 25 * MIN, endedAt: end });
+    });
+
+    it('reflecting after reload updates the single record and starts a break', () => {
+      const end = T0 + 5 * MIN;
+      const restored = reload(run(start(), { type: 'CONFIRM_END', now: end }), end);
+      const done = run(restored, { type: 'REFLECT', reflection: 'stayed', now: end + MIN });
+      expect(done.view).toBe('break');
+      expect(done.data.sessions).toHaveLength(1);
+      expect(done.data.sessions[0]).toMatchObject({ reflection: 'stayed', endedAt: end, completed: false });
+      const skipped = run(restored, { type: 'REFLECT', reflection: null, now: end + MIN });
+      expect(skipped.data.sessions).toHaveLength(1);
+      expect(skipped.data.sessions[0].reflection).toBeNull();
+    });
+
+    it('repeated ticks, reflects and reloads never duplicate the record', () => {
+      const end = T0 + 25 * MIN;
+      let s = run(start(), { type: 'TICK', now: end }, { type: 'TICK', now: end + 1000 });
+      s = reload(reload(s, end), end + 10_000);
+      s = run(s, { type: 'TICK', now: end + 20_000 }, { type: 'REFLECT', reflection: 'stayed', now: end + 20_000 });
+      s = run(s, { type: 'REFLECT', reflection: 'drifted-bit', now: end + 30_000 });
+      expect(s.data.sessions).toHaveLength(1);
+      expect(s.data.sessions[0].reflection).toBe('stayed');
+    });
+
+    it('keeps away totals on the active session when the session ends', () => {
+      const s = run(start(), { type: 'TAB_HIDDEN', now: T0 + MIN }, { type: 'CONFIRM_END', now: T0 + 2 * MIN });
+      expect(s.data.activeSession).toMatchObject({ awayMs: MIN, awayCount: 1 });
+      expect(s.data.sessions[0]).toMatchObject({ awayMs: MIN, awayCount: 1 });
+    });
   });
 });

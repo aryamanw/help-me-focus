@@ -91,6 +91,12 @@ function freshWork(
   };
 }
 
+function upsertSession(sessions: SessionRecord[], record: SessionRecord): SessionRecord[] {
+  return sessions.some((r) => r.id === record.id)
+    ? sessions.map((r) => (r.id === record.id ? record : r))
+    : [...sessions, record];
+}
+
 function finishWork(s: AppState, now: number, completed: boolean): AppState {
   const a = s.data.activeSession;
   if (!a || a.timer.phase !== 'work') return s;
@@ -110,8 +116,16 @@ function finishWork(s: AppState, now: number, completed: boolean): AppState {
     playlistId: a.playlistId,
   };
   const stopped: TimerState = { ...a.timer, runningSince: null, accumulatedMs: focusedMs };
+  // Persist the ended session now; reflection later updates this record in place.
+  const next = withActive(s, {
+    ...a,
+    timer: stopped,
+    awayMs: away.awayMs,
+    awayCount: away.awayCount,
+  });
   return {
-    ...withActive(s, { ...a, timer: stopped }),
+    ...next,
+    data: { ...next.data, sessions: upsertSession(s.data.sessions, pending) },
     view: 'reflection',
     confirmingEnd: false,
     pendingSession: pending,
@@ -186,7 +200,7 @@ export function appReducer(s: AppState, a: Action): AppState {
       });
       return {
         ...next,
-        data: { ...next.data, sessions: [...s.data.sessions, record] },
+        data: { ...next.data, sessions: upsertSession(s.data.sessions, record) },
         view: 'break',
         pendingSession: null,
       };
@@ -291,11 +305,16 @@ export function initialState(data: AppData, now: number): AppState {
   // Pause at the last save, so time the tab was closed is not counted as focus.
   const savedAt = typeof act.savedAt === 'number' ? Math.min(act.savedAt, now) : now;
   const restored: ActiveSession = { ...act, savedAt, timer: pauseTimer(act.timer, savedAt) };
+  // An ended work session already has its record; resume at Reflection, not Focus.
+  const ended =
+    restored.timer.phase === 'work'
+      ? (data.sessions.find((r) => r.id === restored.sessionId) ?? null)
+      : null;
   return {
     data: { ...data, activeSession: restored },
-    view: restored.timer.phase === 'work' ? 'focus' : 'break',
+    view: ended ? 'reflection' : restored.timer.phase === 'work' ? 'focus' : 'break',
     confirmingEnd: false,
-    pendingSession: null,
+    pendingSession: ended,
     away: initialAway(restored.awayMs, restored.awayCount),
   };
 }
