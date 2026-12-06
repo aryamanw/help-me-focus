@@ -30,7 +30,7 @@ describe('storage', () => {
     const d = loadData();
     expect(d.settings).toEqual({
       workMin: 25, shortBreakMin: 5, longBreakMin: 15, longBreakEvery: 4,
-      checkInEnabled: true, awayTrackingEnabled: true, previewHintSeen: false,
+      checkInEnabled: true, awayTrackingEnabled: true, previewHintSeen: false, lastPlaylistId: null,
     });
     expect(d.schemaVersion).toBe(1);
     expect(d.playlists).toEqual([]);
@@ -123,5 +123,17 @@ describe('storage', () => {
       expect(r.data.settings.longBreakMin).toBe(15);
       expect(r.data.settings.checkInEnabled).toBe(true);
     }
+  });
+
+  it('loadData without lastPlaylistId gives null', () => {
+    localStorage.setItem(KEY, JSON.stringify({ schemaVersion: 1, settings: { workMin: 40 } }));
+    expect(loadData().settings.lastPlaylistId).toBeNull();
+  });
+
+  it('merge: non-string lastPlaylistId becomes null, string is kept', () => {
+    localStorage.setItem(KEY, JSON.stringify({ schemaVersion: 1, settings: { lastPlaylistId: 5 } }));
+    expect(loadData().settings.lastPlaylistId).toBeNull();
+    localStorage.setItem(KEY, JSON.stringify({ schemaVersion: 1, settings: { lastPlaylistId: 'p1' } }));
+    expect(loadData().settings.lastPlaylistId).toBe('p1');
   });
 });

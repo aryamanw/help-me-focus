@@ -128,7 +128,7 @@ function nextWork(s: AppState, now: number): AppState {
 export function appReducer(s: AppState, a: Action): AppState {
   switch (a.type) {
     case 'START_SESSION':
-      return freshWork(s, a.task, a.playlistId, 1, a.now);
+      return freshWork(s, a.task.trim(), a.playlistId, 1, a.now);
 
     case 'CONTINUE':
     case 'SKIP_BREAK':
@@ -195,14 +195,14 @@ export function appReducer(s: AppState, a: Action): AppState {
     case 'PARK': {
       const act = s.data.activeSession;
       const text = a.text.trim();
-      if (!act || !text) return s;
+      if (!text) return s;
       return {
         ...s,
         data: {
           ...s.data,
           parkedThoughts: [
             ...s.data.parkedThoughts,
-            { id: newId(), text, createdAt: a.now, sessionId: act.sessionId, done: false },
+            { id: newId(), text, createdAt: a.now, sessionId: act?.sessionId ?? '', done: false },
           ],
         },
       };
@@ -245,7 +245,14 @@ export function appReducer(s: AppState, a: Action): AppState {
     case 'REMOVE_PLAYLIST':
       return {
         ...s,
-        data: { ...s.data, playlists: s.data.playlists.filter((p) => p.id !== a.id) },
+        data: {
+          ...s.data,
+          playlists: s.data.playlists.filter((p) => p.id !== a.id),
+          settings:
+            s.data.settings.lastPlaylistId === a.id
+              ? { ...s.data.settings, lastPlaylistId: null }
+              : s.data.settings,
+        },
       };
 
     case 'UPDATE_SETTINGS':

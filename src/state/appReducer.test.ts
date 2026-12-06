@@ -216,4 +216,24 @@ describe('appReducer', () => {
     expect(run(s, { type: 'NAVIGATE', view: 'history' }).view).toBe('history');
     expect(run(s, { type: 'IMPORT', data: emptyData() }).view).toBe('start');
   });
+
+  it('START_SESSION with empty task starts focus with task ""', () => {
+    const s = run(initialState(emptyData(), T0), { type: 'START_SESSION', task: '  ', playlistId: null, now: T0 });
+    expect(s.view).toBe('focus');
+    expect(s.data.activeSession!.task).toBe('');
+  });
+
+  it('PARK while idle adds thought with sessionId ""', () => {
+    const s = run(initialState(emptyData(), T0), { type: 'PARK', text: ' later ', now: T0 });
+    expect(s.data.parkedThoughts).toHaveLength(1);
+    expect(s.data.parkedThoughts[0]).toMatchObject({ text: 'later', sessionId: '', done: false });
+  });
+
+  it('REMOVE_PLAYLIST clears matching lastPlaylistId only', () => {
+    let s = run(initialState(emptyData(), T0), { type: 'UPDATE_SETTINGS', patch: { lastPlaylistId: 'x' } });
+    expect(s.data.settings.lastPlaylistId).toBe('x');
+    expect(run(s, { type: 'REMOVE_PLAYLIST', id: 'y' }).data.settings.lastPlaylistId).toBe('x');
+    s = run(s, { type: 'REMOVE_PLAYLIST', id: 'x' });
+    expect(s.data.settings.lastPlaylistId).toBeNull();
+  });
 });

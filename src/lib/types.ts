@@ -17,6 +17,7 @@ export interface Settings {
   checkInEnabled: boolean;
   awayTrackingEnabled: boolean;
   previewHintSeen: boolean;
+  lastPlaylistId: string | null;
 }
 
 export interface Playlist {

@@ -10,6 +10,7 @@ export const DEFAULT_SETTINGS: Settings = {
   checkInEnabled: true,
   awayTrackingEnabled: true,
   previewHintSeen: false,
+  lastPlaylistId: null,
 };
 
 function defaults(): AppData {
@@ -31,6 +32,8 @@ const num = (v: unknown, d: number, lo: number, hi: number): number =>
   typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : d;
 const bool = (v: unknown, d: boolean): boolean => (typeof v === 'boolean' ? v : d);
 
+const strOrNull = (v: unknown): string | null => (typeof v === 'string' ? v : null);
+
 function mergeSettings(raw: Record<string, unknown>): Settings {
   const d = DEFAULT_SETTINGS;
   return {
@@ -41,6 +44,7 @@ function mergeSettings(raw: Record<string, unknown>): Settings {
     checkInEnabled: bool(raw.checkInEnabled, d.checkInEnabled),
     awayTrackingEnabled: bool(raw.awayTrackingEnabled, d.awayTrackingEnabled),
     previewHintSeen: bool(raw.previewHintSeen, d.previewHintSeen),
+    lastPlaylistId: strOrNull(raw.lastPlaylistId),
   };
 }
 

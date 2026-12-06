@@ -8,7 +8,7 @@ import type { Settings } from './types';
 const MIN = 60_000;
 const settings: Settings = {
   workMin: 25, shortBreakMin: 5, longBreakMin: 15, longBreakEvery: 4,
-  checkInEnabled: true, awayTrackingEnabled: true, previewHintSeen: false,
+  checkInEnabled: true, awayTrackingEnabled: true, previewHintSeen: false, lastPlaylistId: null,
 };
 
 describe('timer', () => {
