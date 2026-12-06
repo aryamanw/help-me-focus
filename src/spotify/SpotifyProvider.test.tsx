@@ -178,6 +178,34 @@ describe('SpotifyProvider', () => {
       expect(h.controller!.play).not.toHaveBeenCalled();
     });
 
+    it('a stale queued play does not autoplay on a later silent load', async () => {
+      h.loadApi.mockRejectedValueOnce(new Error('boom'));
+      setup();
+      act(() => ctx.load('spotify:playlist:1'));
+      act(() => ctx.play());
+      await flush();
+      expect(ctx.failed).toBe(true);
+      act(() => ctx.load('spotify:playlist:1'));
+      await flush();
+      act(() => h.controller!.emit('ready'));
+      expect(h.controller!.play).not.toHaveBeenCalled();
+    });
+
+    it('an explicit load then play after failure plays once ready', async () => {
+      h.loadApi.mockRejectedValueOnce(new Error('boom'));
+      setup();
+      act(() => ctx.load('spotify:playlist:1'));
+      act(() => ctx.play());
+      await flush();
+      act(() => {
+        ctx.load('spotify:playlist:1');
+        ctx.play();
+      });
+      await flush();
+      act(() => h.controller!.emit('ready'));
+      expect(h.controller!.play).toHaveBeenCalledTimes(1);
+    });
+
     it('does not retry on its own', async () => {
       h.loadApi.mockRejectedValueOnce(new Error('boom'));
       setup();

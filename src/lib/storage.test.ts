@@ -173,10 +173,17 @@ describe('record validation', () => {
   it('rejects invalid session values', () => {
     rejects((r) => { r.sessions[0].reflection = 'great'; });
     rejects((r) => { r.sessions[0].focusedMs = -5; });
-    rejects((r) => { r.sessions[0].awayCount = 1.5e400; });
     rejects((r) => { r.sessions[0].startedAt = 9e15; });
     rejects((r) => { r.sessions[0].completed = 1; });
     rejects((r) => { r.sessions[0].playlistId = 7; });
+  });
+
+  it('rejects a non-finite session number', () => {
+    const raw = base();
+    raw.sessions[0].awayCount = 987654321;
+    const text = JSON.stringify(raw).replace('987654321', '1e400');
+    expect(JSON.parse(text).sessions[0].awayCount).toBe(Infinity);
+    expect(importData(text).ok).toBe(false);
   });
 
   it('rejects an invalid active session', () => {

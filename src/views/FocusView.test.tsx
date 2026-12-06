@@ -143,6 +143,20 @@ describe('FocusView', () => {
     expect(spotify.play).toHaveBeenCalled()
   })
 
+  it('resume reloads the playlist then plays so a failed embed retries', async () => {
+    seed()
+    harnessPlaylistId = 'p1'
+    const user = userEvent.setup()
+    await setup()
+    await user.keyboard(' ')
+    spotify.load.mockClear()
+    spotify.play.mockClear()
+    await user.keyboard(' ')
+    expect(spotify.load).toHaveBeenCalledTimes(1)
+    expect(spotify.play).toHaveBeenCalledTimes(1)
+    expect(spotify.load.mock.invocationCallOrder[0]).toBeLessThan(spotify.play.mock.invocationCallOrder[0])
+  })
+
   it('keeps No music silent after pause and resume', async () => {
     seed()
     const user = userEvent.setup()

@@ -1,9 +1,10 @@
-import { StrictMode, useEffect, useState } from 'react';
+import { StrictMode, useContext, useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createLockManager } from '../test/setup';
 import { StorageGate } from './StorageGate';
+import { WriterContext } from './writerContext';
 
 type Callback = (lock: unknown) => unknown;
 const LOCK = 'help-me-focus:writer';
@@ -133,6 +134,34 @@ describe('StorageGate', () => {
     expect(await screen.findByText(/can.t safely save/)).toBeTruthy();
     expect(screen.queryByText('owned')).toBeNull();
     expect(setItem).not.toHaveBeenCalled();
+  });
+
+  it('stops writing once the held lock request rejects', async () => {
+    let reject!: (e: Error) => void;
+    setLocks({
+      request: (_n: string, _o: unknown, cb: Callback) => {
+        const held = Promise.resolve(cb({ name: LOCK }));
+        return new Promise((_res, rej) => {
+          reject = rej;
+          void held;
+        });
+      },
+    });
+    let seen: boolean | null = null;
+    function Child() {
+      const w = useContext(WriterContext);
+      useEffect(() => () => void (seen = w.current), [w]);
+      return <p>owned</p>;
+    }
+    render(
+      <StorageGate>
+        <Child />
+      </StorageGate>,
+    );
+    await screen.findByText('owned');
+    await act(async () => reject(new Error('lost')));
+    expect(await screen.findByText(/can.t safely save/)).toBeTruthy();
+    expect(seen).toBe(false);
   });
 
   it('reacquires ownership and reloads storage when restored from the back/forward cache', async () => {

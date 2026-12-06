@@ -122,9 +122,13 @@ export default function FocusView() {
   const togglePause = () => {
     dispatch({ type: 'TOGGLE_PAUSE', now: Date.now() })
     // Pausing always clears queued play; resuming plays only a still-existing playlist.
-    const hasMusic = act ? playlists.some((p) => p.id === act.playlistId) : false
-    if (running || !hasMusic) spotify.pause()
-    else spotify.play()
+    const music = act ? playlists.find((p) => p.id === act.playlistId) : undefined
+    if (running || !music) spotify.pause()
+    else {
+      // Explicit retry: load restarts a failed embed, play queues until ready.
+      spotify.load(music.uri)
+      spotify.play()
+    }
   }
 
   useShortcuts(

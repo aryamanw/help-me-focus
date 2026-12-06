@@ -44,7 +44,10 @@ export function StorageGate({ children }: { children: ReactNode }) {
               setStatus('owned');
             });
           })
-          .catch(unavailable);
+          .catch(() => {
+            writable.current = false;
+            unavailable();
+          });
         previous.current = request.catch(() => {});
       } catch {
         unavailable();

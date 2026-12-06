@@ -92,6 +92,8 @@ export function SpotifyProvider({ children }: { children: React.ReactNode }) {
         if (!isCurrent()) return;
         // Allow the next explicit load() to start a fresh attempt.
         startedRef.current = false;
+        // A queued play belongs to the failed attempt; a later silent load must not inherit it.
+        pendingPlayRef.current = false;
         setFailed(true);
       },
     );
