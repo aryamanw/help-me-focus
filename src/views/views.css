@@ -149,7 +149,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 }
 .break__paused { height: 16px; font-family: var(--mono); font-size: 13px; opacity: 0.5; }
 .break__slot { width: 300px; height: 80px; flex: none; }
-.break__thoughts { width: min(420px, 90vw); min-height: 0; max-height: 150px; overflow: auto; }
+.break__thoughts { width: min(420px, 90vw); min-height: 0; max-height: 120px; overflow: auto; }
 .break__thoughts ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .break__thoughts label { display: flex; gap: 10px; align-items: center; cursor: pointer; }
 .break__thoughts .is-done { text-decoration: line-through; opacity: 0.5; }
