@@ -8,6 +8,11 @@
   --mono: ui-monospace, monospace;
 }
 
+input[type='checkbox'],
+input[type='radio'] {
+  accent-color: var(--accent-2);
+}
+
 body {
   margin: 0;
   background: var(--bg);

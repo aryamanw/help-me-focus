@@ -127,20 +127,22 @@ export default function SettingsView() {
 
       <section className="settings__section">
         <h2>Your data</h2>
-        <div className="settings__row">
+        <div className="settings__actions">
           <button type="button" onClick={onExport}>
             Export data
           </button>
-          <label className="settings__import">
-            <span>Import data</span>
-            <input
-              type="file"
-              accept="application/json,.json"
-              onChange={(e) => {
-                void onImport(e.target.files?.[0])
-                e.target.value = ''
-              }}
-            />
+          <input
+            id="import-file"
+            className="visually-hidden"
+            type="file"
+            accept="application/json,.json"
+            onChange={(e) => {
+              void onImport(e.target.files?.[0])
+              e.target.value = ''
+            }}
+          />
+          <label htmlFor="import-file" className="settings__import-btn">
+            Import data
           </label>
         </div>
         {importError && (
