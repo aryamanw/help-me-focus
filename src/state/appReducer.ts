@@ -80,6 +80,7 @@ function freshWork(
     awayMs: 0,
     awayCount: 0,
     startedAt: now,
+    savedAt: now,
   };
   return {
     ...withActive(s, active),
@@ -94,6 +95,7 @@ function finishWork(s: AppState, now: number, completed: boolean): AppState {
   const a = s.data.activeSession;
   if (!a || a.timer.phase !== 'work') return s;
   const focusedMs = Math.min(elapsedMs(a.timer, now), a.timer.durationMs);
+  const away = onVisible(s.away, now);
   const pending: SessionRecord = {
     id: a.sessionId,
     task: a.task,
@@ -103,8 +105,8 @@ function finishWork(s: AppState, now: number, completed: boolean): AppState {
     focusedMs,
     completed,
     reflection: null,
-    awayMs: a.awayMs,
-    awayCount: a.awayCount,
+    awayMs: away.awayMs,
+    awayCount: away.awayCount,
     playlistId: a.playlistId,
   };
   const stopped: TimerState = { ...a.timer, runningSince: null, accumulatedMs: focusedMs };
@@ -113,7 +115,7 @@ function finishWork(s: AppState, now: number, completed: boolean): AppState {
     view: 'reflection',
     confirmingEnd: false,
     pendingSession: pending,
-    away: { ...s.away, hiddenSince: null },
+    away,
   };
 }
 
@@ -263,6 +265,7 @@ export function appReducer(s: AppState, a: Action): AppState {
       };
 
     case 'NAVIGATE':
+      if (s.view !== 'start' && s.view !== 'history' && s.view !== 'settings') return s;
       return { ...s, view: a.view };
   }
 }
@@ -278,7 +281,9 @@ export function initialState(data: AppData, now: number): AppState {
       away: initialAway(),
     };
   }
-  const restored: ActiveSession = { ...act, timer: pauseTimer(act.timer, now) };
+  // Pause at the last save, so time the tab was closed is not counted as focus.
+  const savedAt = typeof act.savedAt === 'number' ? Math.min(act.savedAt, now) : now;
+  const restored: ActiveSession = { ...act, savedAt, timer: pauseTimer(act.timer, savedAt) };
   return {
     data: { ...data, activeSession: restored },
     view: restored.timer.phase === 'work' ? 'focus' : 'break',

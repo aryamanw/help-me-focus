@@ -58,6 +58,8 @@ export interface ActiveSession {
   awayMs: number;
   awayCount: number;
   startedAt: number;
+  /** Wall-clock stamp of the last persist; a restored timer is paused here, not at load time. */
+  savedAt: number;
 }
 
 export interface AppData {

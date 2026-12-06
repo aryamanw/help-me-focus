@@ -162,10 +162,18 @@ describe('appReducer', () => {
 
   it('initialState restores a running session paused with remaining time preserved', () => {
     const running = start().data;
-    const s = initialState(running, T0 + 10 * MIN);
+    const saved = { ...running, activeSession: { ...running.activeSession!, savedAt: T0 + 10 * MIN } };
+    const s = initialState(saved, T0 + 3 * 60 * MIN);
     const t = s.data.activeSession!.timer;
     expect(s.view).toBe('focus');
     expect(isRunning(t)).toBe(false);
+    expect(remainingMs(t, T0 + 99 * 60 * MIN)).toBe(15 * MIN);
+  });
+
+  it('initialState falls back to load time when savedAt is missing', () => {
+    const running = start().data;
+    const legacy = { ...running, activeSession: { ...running.activeSession!, savedAt: undefined as unknown as number } };
+    const t = initialState(legacy, T0 + 10 * MIN).data.activeSession!.timer;
     expect(remainingMs(t, T0 + 99 * MIN)).toBe(15 * MIN);
   });
 
@@ -180,6 +188,20 @@ describe('appReducer', () => {
     const t = s.data.activeSession!.timer;
     expect(isRunning(t)).toBe(false);
     expect(remainingMs(t, T0 + 99 * MIN)).toBe(0);
+  });
+
+  it('NAVIGATE is ignored during focus, reflection and break', () => {
+    const focus = start();
+    expect(run(focus, { type: 'NAVIGATE', view: 'history' })).toBe(focus);
+    const refl = run(focus, { type: 'TICK', now: T0 + 25 * MIN });
+    expect(run(refl, { type: 'NAVIGATE', view: 'settings' })).toBe(refl);
+    const br = run(refl, { type: 'REFLECT', reflection: null, now: T0 + 25 * MIN });
+    expect(run(br, { type: 'NAVIGATE', view: 'history' })).toBe(br);
+  });
+
+  it('ending while tabbed away folds the in-progress absence into the session', () => {
+    const s = run(start(), { type: 'TAB_HIDDEN', now: T0 + MIN }, { type: 'CONFIRM_END', now: T0 + 2 * MIN });
+    expect(s.pendingSession).toMatchObject({ awayMs: MIN, awayCount: 1 });
   });
 
   it('settings, playlists, import and navigation', () => {

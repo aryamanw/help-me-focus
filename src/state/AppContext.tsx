@@ -1,12 +1,18 @@
-import { createContext, useContext, useEffect, useReducer } from 'react';
+import { createContext, useContext, useEffect, useReducer, useRef } from 'react';
 import type { Dispatch, ReactNode } from 'react';
 import { loadData, saveData } from '../lib/storage';
+import type { AppData } from '../lib/types';
 import { appReducer, initialState } from './appReducer';
 import type { Action, AppState } from './appReducer';
 
 interface AppContextValue {
   state: AppState;
   dispatch: Dispatch<Action>;
+}
+
+function persist(data: AppData): void {
+  const a = data.activeSession;
+  saveData(a ? { ...data, activeSession: { ...a, savedAt: Date.now() } } : data);
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -16,9 +22,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
     initialState(loadData(), Date.now()),
   );
 
+  const dataRef = useRef(state.data);
+  dataRef.current = state.data;
+
   useEffect(() => {
-    saveData(state.data);
+    persist(state.data);
   }, [state.data]);
+
+  // TICK often returns the same state, so refresh the savedAt stamp separately.
+  useEffect(() => {
+    const save = () => persist(dataRef.current);
+    const id = setInterval(save, 10_000);
+    window.addEventListener('pagehide', save);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener('pagehide', save);
+    };
+  }, []);
 
   useEffect(() => {
     const id = setInterval(() => dispatch({ type: 'TICK', now: Date.now() }), 250);

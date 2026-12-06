@@ -81,7 +81,7 @@ describe('storage', () => {
   it('preserves activeSession across save/load', () => {
     const d = sample();
     d.activeSession = {
-      task: 'write', playlistId: 'p1', cycleIndex: 2, sessionId: 's2', awayMs: 7000, awayCount: 1, startedAt: 5,
+      task: 'write', playlistId: 'p1', cycleIndex: 2, sessionId: 's2', awayMs: 7000, awayCount: 1, startedAt: 5, savedAt: 150,
       timer: { phase: 'work', durationMs: 1500000, runningSince: 100, accumulatedMs: 200 },
     };
     saveData(d);
