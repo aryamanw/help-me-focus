@@ -28,6 +28,7 @@ export function SpotifyProvider({ children }: { children: React.ReactNode }) {
   const [isPreview, setIsPreview] = useState(false);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [hasController, setHasController] = useState(false);
   const [slot, setSlotState] = useState<HTMLElement | null>(null);
 
   const hostRef = useRef<HTMLDivElement>(null);
@@ -71,6 +72,7 @@ export function SpotifyProvider({ children }: { children: React.ReactNode }) {
         appliedUriRef.current = uri;
         api.createController(el, { uri, width: '100%', height: EMBED_HEIGHT }, (controller) => {
           controllerRef.current = controller;
+          setHasController(true);
           controller.addListener('ready', () => {
             readyRef.current = true;
             setReady(true);
@@ -132,6 +134,7 @@ export function SpotifyProvider({ children }: { children: React.ReactNode }) {
     };
     position();
     window.addEventListener('resize', position);
+    window.addEventListener('scroll', position, { capture: true, passive: true });
     let ro: ResizeObserver | undefined;
     if (slot && typeof ResizeObserver !== 'undefined') {
       ro = new ResizeObserver(position);
@@ -139,6 +142,7 @@ export function SpotifyProvider({ children }: { children: React.ReactNode }) {
     }
     return () => {
       window.removeEventListener('resize', position);
+      window.removeEventListener('scroll', position, { capture: true });
       ro?.disconnect();
     };
   }, [slot]);
@@ -180,7 +184,7 @@ export function SpotifyProvider({ children }: { children: React.ReactNode }) {
       <div
         ref={hostRef}
         data-spotify-host
-        style={{ position: 'fixed', zIndex: 10, height: EMBED_HEIGHT, width: CORNER_WIDTH, right: CORNER_MARGIN, bottom: CORNER_MARGIN }}
+        style={{ position: 'fixed', zIndex: 10, pointerEvents: hasController ? 'auto' : 'none', height: EMBED_HEIGHT, width: CORNER_WIDTH, right: CORNER_MARGIN, bottom: CORNER_MARGIN }}
       />
     </Ctx.Provider>
   );

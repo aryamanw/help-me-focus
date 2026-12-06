@@ -102,4 +102,26 @@ describe('storage', () => {
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.data).toEqual(d);
   });
+
+  it('rejects malformed activeSession', () => {
+    for (const a of [{}, { timer: null }, { timer: { phase: 'work', durationMs: 'x', accumulatedMs: 0, runningSince: null } }]) {
+      localStorage.setItem('help-me-focus', JSON.stringify({ schemaVersion: 1, activeSession: a }));
+      expect(loadData().activeSession).toBeNull();
+    }
+  });
+
+  it('clamps imported settings', () => {
+    const d = sample();
+    const raw = JSON.parse(exportData(d));
+    raw.settings = { ...raw.settings, workMin: 0, longBreakEvery: 0, shortBreakMin: 999, longBreakMin: 'x', checkInEnabled: 'yes' };
+    const r = importData(JSON.stringify(raw));
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.data.settings.workMin).toBe(1);
+      expect(r.data.settings.longBreakEvery).toBe(2);
+      expect(r.data.settings.shortBreakMin).toBe(120);
+      expect(r.data.settings.longBreakMin).toBe(15);
+      expect(r.data.settings.checkInEnabled).toBe(true);
+    }
+  });
 });

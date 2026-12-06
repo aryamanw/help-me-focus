@@ -7,6 +7,7 @@ import Turntable from '../components/Turntable'
 import SoftNote from '../components/SoftNote'
 import ParkInput from '../components/ParkInput'
 import { elapsedMs, formatMs, isRunning, remainingMs } from '../lib/timer'
+import { turntableLabel } from '../lib/playlist'
 import './views.css'
 
 function hhmm(ms: number): string {
@@ -46,9 +47,9 @@ export default function FocusView() {
   }, [])
 
   useEffect(() => {
-    document.title = timer ? `${formatMs(left)} · Focus` : 'Focus'
+    document.title = timer ? `${formatMs(left)} · Focus` : 'Help Me Focus'
     return () => {
-      document.title = 'Focus'
+      document.title = 'Help Me Focus'
     }
   }, [timer, left])
 
@@ -113,7 +114,7 @@ export default function FocusView() {
         <Turntable
           spinning={spotify.isPlaying}
           coverUrl={playlist?.coverUrl ?? null}
-          label={playlist?.title.slice(0, 8) ?? ''}
+          label={turntableLabel(playlist?.title)}
         />
         <div className="focus__slot" ref={spotify.setSlot} />
       </div>
@@ -125,7 +126,15 @@ export default function FocusView() {
       )}
       <footer className="focus__hints">
         {confirming ? (
-          <span>End session? Enter / Esc</span>
+          <>
+            <span>End session? Enter / Esc</span>
+            <button type="button" onMouseDown={keep} onClick={() => dispatch({ type: 'CONFIRM_END', now: Date.now() })}>
+              End session
+            </button>
+            <button type="button" onMouseDown={keep} onClick={() => dispatch({ type: 'CANCEL_END' })}>
+              Keep going
+            </button>
+          </>
         ) : (
           <>
             <button type="button" onMouseDown={keep} onClick={() => setParking(true)}>

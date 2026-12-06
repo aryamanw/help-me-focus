@@ -24,6 +24,8 @@ export default function StartView() {
     if (pl) {
       spotify.load(pl.uri)
       spotify.play()
+    } else {
+      spotify.pause()
     }
   }
 

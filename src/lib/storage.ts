@@ -27,6 +27,34 @@ function isObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
+const num = (v: unknown, d: number, lo: number, hi: number): number =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : d;
+const bool = (v: unknown, d: boolean): boolean => (typeof v === 'boolean' ? v : d);
+
+function mergeSettings(raw: Record<string, unknown>): Settings {
+  const d = DEFAULT_SETTINGS;
+  return {
+    workMin: num(raw.workMin, d.workMin, 1, 120),
+    shortBreakMin: num(raw.shortBreakMin, d.shortBreakMin, 1, 120),
+    longBreakMin: num(raw.longBreakMin, d.longBreakMin, 1, 120),
+    longBreakEvery: num(raw.longBreakEvery, d.longBreakEvery, 2, 8),
+    checkInEnabled: bool(raw.checkInEnabled, d.checkInEnabled),
+    awayTrackingEnabled: bool(raw.awayTrackingEnabled, d.awayTrackingEnabled),
+    previewHintSeen: bool(raw.previewHintSeen, d.previewHintSeen),
+  };
+}
+
+function validSession(v: unknown): AppData['activeSession'] {
+  if (!isObject(v) || !isObject(v.timer)) return null;
+  const t = v.timer;
+  const ok =
+    typeof t.durationMs === 'number' &&
+    typeof t.accumulatedMs === 'number' &&
+    typeof t.phase === 'string' &&
+    (t.runningSince === null || typeof t.runningSince === 'number');
+  return ok ? (v as unknown as AppData['activeSession']) : null;
+}
+
 /** Shallow-merge stored data over defaults (settings merged one level deeper). */
 function merge(raw: Record<string, unknown>): AppData {
   const base = defaults();
@@ -35,11 +63,11 @@ function merge(raw: Record<string, unknown>): AppData {
     ...base,
     ...raw,
     schemaVersion: 1,
-    settings: { ...base.settings, ...settings },
+    settings: mergeSettings(settings),
     playlists: Array.isArray(raw.playlists) ? raw.playlists : base.playlists,
     parkedThoughts: Array.isArray(raw.parkedThoughts) ? raw.parkedThoughts : base.parkedThoughts,
     sessions: Array.isArray(raw.sessions) ? raw.sessions : base.sessions,
-    activeSession: isObject(raw.activeSession) ? (raw.activeSession as unknown as AppData['activeSession']) : null,
+    activeSession: validSession(raw.activeSession),
   };
 }
 

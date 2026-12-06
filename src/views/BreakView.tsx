@@ -5,6 +5,7 @@ import { useSpotify } from '../spotify/SpotifyProvider'
 import { useShortcuts } from '../hooks/useShortcuts'
 import Turntable from '../components/Turntable'
 import { formatMs, isRunning, remainingMs } from '../lib/timer'
+import { turntableLabel } from '../lib/playlist'
 import './views.css'
 
 const keep = (e: MouseEvent) => e.preventDefault()
@@ -28,7 +29,7 @@ export default function BreakView() {
   useEffect(() => {
     document.title = timer && !over ? `${formatMs(left)} · Break` : 'Break'
     return () => {
-      document.title = 'Focus'
+      document.title = 'Help Me Focus'
     }
   }, [timer, over, left])
 
@@ -53,10 +54,10 @@ export default function BreakView() {
         </div>
         <div className="break__paused">{!over && !running ? 'paused' : ''}</div>
         <Turntable
-          size={300}
+          size={240}
           spinning={spotify.isPlaying}
           coverUrl={playlist?.coverUrl ?? null}
-          label={playlist?.title.slice(0, 8) ?? ''}
+          label={turntableLabel(playlist?.title)}
         />
         <div className="break__slot" ref={spotify.setSlot} />
         <section className="break__thoughts" aria-label="Parked thoughts">

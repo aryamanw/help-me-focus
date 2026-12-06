@@ -64,3 +64,9 @@ export async function resolvePlaylist(
     playlist: { id: crypto.randomUUID(), spotifyUrl, uri: parsed.uri, title, coverUrl },
   };
 }
+
+/** Label for the record: the full title (CSS clamps it), or '' when it is really a link. */
+export function turntableLabel(title: string | undefined): string {
+  if (!title || /^(https?|spotify:)/i.test(title)) return '';
+  return title;
+}

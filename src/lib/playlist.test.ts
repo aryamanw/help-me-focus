@@ -84,3 +84,13 @@ describe('resolvePlaylist', () => {
     expect(fetchFn).not.toHaveBeenCalled();
   });
 });
+
+import { turntableLabel } from './playlist'
+describe('turntableLabel', () => {
+  it('passes the full title, blanks URL-like titles', () => {
+    expect(turntableLabel('Deep Focus Classics')).toBe('Deep Focus Classics')
+    expect(turntableLabel('https://open.spotify.com/x')).toBe('')
+    expect(turntableLabel('spotify:playlist:x')).toBe('')
+    expect(turntableLabel(undefined)).toBe('')
+  })
+})

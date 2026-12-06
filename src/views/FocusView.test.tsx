@@ -22,6 +22,7 @@ vi.mock('../spotify/SpotifyProvider', () => ({ useSpotify: () => spotify }))
 
 let send: (a: Action) => void = () => {}
 let startOffsetMs = 0
+let harnessPlaylistId: string | null = null
 let settingsPatch: Record<string, boolean> = {}
 
 function Harness() {
@@ -32,7 +33,7 @@ function Harness() {
     dispatch({
       type: 'START_SESSION',
       task: 'Write intro',
-      playlistId: null,
+      playlistId: harnessPlaylistId,
       now: Date.now() - startOffsetMs,
     })
   }, [dispatch])
@@ -56,6 +57,7 @@ describe('FocusView', () => {
     spotify.isPreview = false
     startOffsetMs = 0
     settingsPatch = {}
+    harnessPlaylistId = null
     spotify.pause.mockClear()
     spotify.play.mockClear()
   })
@@ -78,6 +80,37 @@ describe('FocusView', () => {
     expect(screen.getByText('End session? Enter / Esc')).toBeInTheDocument()
     await user.keyboard('{Enter}')
     expect(screen.getByText('How did that go?')).toBeInTheDocument()
+  })
+
+  it('end-confirm buttons: End session goes to reflection', async () => {
+    const user = userEvent.setup()
+    setup()
+    await user.click(screen.getByRole('button', { name: '[Esc] end' }))
+    await user.click(screen.getByRole('button', { name: 'End session' }))
+    expect(screen.getByText('How did that go?')).toBeInTheDocument()
+  })
+
+  it('end-confirm buttons: Keep going cancels', async () => {
+    const user = userEvent.setup()
+    setup()
+    await user.click(screen.getByRole('button', { name: '[Esc] end' }))
+    await user.click(screen.getByRole('button', { name: 'Keep going' }))
+    expect(screen.queryByText('End session? Enter / Esc')).not.toBeInTheDocument()
+  })
+
+  it('turntable label gets the full playlist title', () => {
+    localStorage.setItem(
+      'help-me-focus',
+      JSON.stringify({
+        schemaVersion: 1,
+        playlists: [{ id: 'p1', spotifyUrl: 'u', uri: 'spotify:playlist:p1', title: 'Deep Focus Classics', coverUrl: null }],
+        parkedThoughts: [],
+        sessions: [],
+      }),
+    )
+    harnessPlaylistId = 'p1'
+    setup()
+    expect(screen.getByText('Deep Focus Classics')).toBeInTheDocument()
   })
 
   it('Esc twice cancels the confirmation', async () => {
