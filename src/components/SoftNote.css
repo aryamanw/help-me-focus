@@ -1,0 +1,20 @@
+.soft-note {
+  position: fixed;
+  top: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: rgba(239, 230, 218, 0.08);
+  color: var(--muted);
+  font-style: italic;
+  font-size: 15px;
+  pointer-events: none;
+  animation: soft-note-in 600ms ease both;
+  z-index: 20;
+}
+
+@keyframes soft-note-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}

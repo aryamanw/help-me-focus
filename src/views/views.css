@@ -1,0 +1,88 @@
+button, input, select {
+  font: inherit;
+  color: inherit;
+}
+button {
+  background: none;
+  border: 0;
+  cursor: pointer;
+  color: var(--muted);
+}
+button:disabled { opacity: 0.4; cursor: default; }
+
+.start, .placeholder {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+}
+.start__card { display: flex; flex-direction: column; gap: 16px; width: min(480px, 90vw); }
+.start__card h1 { font-weight: 400; font-style: italic; margin: 0; }
+.start input, .start select {
+  background: rgba(239, 230, 218, 0.06);
+  border: 1px solid rgba(239, 230, 218, 0.15);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+.start select option { color: #000; }
+.start .primary {
+  background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+  color: #14110f;
+  border-radius: 8px;
+  padding: 10px;
+  font-weight: 600;
+}
+.picker { display: flex; flex-direction: column; gap: 8px; }
+.picker__add { display: flex; gap: 8px; }
+.picker__add input { flex: 1; }
+.picker__error { color: var(--accent-2); margin: 0; font-size: 14px; }
+.parked { color: var(--muted); }
+.parked ul { list-style: none; padding: 0; }
+.start__links { display: flex; gap: 20px; }
+
+.focus {
+  position: relative;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  padding: 0 48px 64px;
+  box-sizing: border-box;
+}
+.focus__clock { font-family: var(--mono); font-size: 96px; letter-spacing: -3px; }
+.focus__task { font-style: italic; font-size: 24px; margin-top: 8px; }
+.focus__meta { font-family: var(--mono); font-size: 13px; opacity: 0.5; margin-top: 20px; }
+.focus__right { display: flex; flex-direction: column; align-items: center; gap: 24px; width: 300px; }
+.focus__slot { width: 300px; height: 80px; }
+.focus__hints {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 20px;
+  height: 28px;
+  display: flex;
+  justify-content: center;
+  gap: 28px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+.focus__hints button { font-family: var(--mono); font-size: 12px; opacity: 0.7; }
+.park-input {
+  position: fixed;
+  left: 50%;
+  bottom: 64px;
+  transform: translateX(-50%);
+  width: min(480px, 80vw);
+  z-index: 15;
+}
+.park-input input {
+  width: 100%;
+  box-sizing: border-box;
+  background: #1d1916;
+  border: 1px solid rgba(239, 230, 218, 0.2);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
