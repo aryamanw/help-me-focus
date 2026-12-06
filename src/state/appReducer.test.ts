@@ -340,9 +340,12 @@ describe('appReducer', () => {
       const a = start().data.activeSession!;
       saveData({ ...emptyData(), activeSession: { ...a, savedAt: late } });
       const r = initialState(loadData(), late + 10 * MIN);
+      expect(r.view).toBe('reflection');
+      expect(r.data.sessions).toHaveLength(1);
+      expect(r.pendingSession).toMatchObject({
+        focusedMs: 25 * MIN, completed: true, awayMs: 0, endedAt: T0 + 25 * MIN,
+      });
       expect(r.data.activeSession!.timer.accumulatedMs).toBe(25 * MIN);
-      const done = run(r, { type: 'TICK', now: late + 10 * MIN });
-      expect(done.pendingSession).toMatchObject({ focusedMs: 25 * MIN, completed: true, awayMs: 0 });
     });
   });
 });

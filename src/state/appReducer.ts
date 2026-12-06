@@ -319,6 +319,21 @@ export function initialState(data: AppData, now: number): AppState {
   const deadline = completionAt(act.timer);
   const stopAt = deadline === null ? savedAt : Math.min(savedAt, deadline);
   const restored: ActiveSession = { ...act, savedAt, timer: pauseTimer(act.timer, stopAt) };
+  const hasRecord = data.sessions.some((r) => r.id === act.sessionId);
+  if (deadline !== null && deadline <= savedAt && act.timer.phase === 'work' && !hasRecord) {
+    // Expired at the checkpoint: end the session at its deadline, so closed time adds nothing.
+    const running: ActiveSession = { ...act, savedAt };
+    return finishWork(
+      {
+        data: { ...data, activeSession: running },
+        view: 'focus',
+        confirmingEnd: false,
+        pendingSession: null,
+        away: initialAway(act.awayMs, act.awayCount),
+      },
+      deadline,
+    );
+  }
   // An ended work session already has its record; resume at Reflection, not Focus.
   const ended =
     restored.timer.phase === 'work'
