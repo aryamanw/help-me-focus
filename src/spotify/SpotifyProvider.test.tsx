@@ -18,15 +18,13 @@ const h = vi.hoisted(() => {
       emit: (ev: string, payload?: unknown) => void;
     },
     createController: null as unknown as Mock<(...a: unknown[]) => unknown>,
+    loadApi: null as unknown as Mock<() => Promise<unknown>>,
   };
   return state;
 });
 
 vi.mock('./iframeApi', () => ({
-  loadIframeApi: () =>
-    Promise.resolve({
-      createController: (...args: unknown[]) => h.createController(...args),
-    }),
+  loadIframeApi: () => h.loadApi(),
 }));
 
 import { SpotifyProvider, useSpotify } from './SpotifyProvider';
@@ -65,6 +63,9 @@ beforeEach(() => {
   h.controller = c;
   h.createController = vi.fn(
     (...a: unknown[]) => (a[2] as (c: unknown) => void)(c),
+  );
+  h.loadApi = vi.fn(() =>
+    Promise.resolve({ createController: (...args: unknown[]) => h.createController(...args) }),
   );
 });
 
@@ -141,5 +142,85 @@ describe('SpotifyProvider', () => {
     check();
     act(() => ctx.setSlot(null));
     check();
+  });
+
+  describe('startup retry', () => {
+    const api = () => ({ createController: (...args: unknown[]) => h.createController(...args) });
+
+    it('reuses the host and creates one live controller after retry', async () => {
+      h.loadApi.mockRejectedValueOnce(new Error('boom'));
+      const { container } = setup();
+      const host = container.ownerDocument.querySelector('[data-spotify-host]');
+      act(() => ctx.load('spotify:playlist:1'));
+      await flush();
+      expect(ctx.failed).toBe(true);
+      expect(h.createController).not.toHaveBeenCalled();
+      act(() => ctx.load('spotify:playlist:2'));
+      expect(ctx.failed).toBe(false);
+      await flush();
+      expect(h.loadApi).toHaveBeenCalledTimes(2);
+      expect(h.createController).toHaveBeenCalledTimes(1);
+      expect(h.createController.mock.calls[0][1]).toMatchObject({ uri: 'spotify:playlist:2' });
+      expect(container.ownerDocument.querySelector('[data-spotify-host]')).toBe(host);
+      expect(host!.children).toHaveLength(1);
+    });
+
+    it('pause cancels a queued play during retry', async () => {
+      h.loadApi.mockRejectedValueOnce(new Error('boom'));
+      setup();
+      act(() => ctx.load('spotify:playlist:1'));
+      act(() => ctx.play());
+      await flush();
+      act(() => ctx.load('spotify:playlist:1'));
+      act(() => ctx.pause());
+      await flush();
+      act(() => h.controller!.emit('ready'));
+      expect(h.controller!.play).not.toHaveBeenCalled();
+    });
+
+    it('does not retry on its own', async () => {
+      h.loadApi.mockRejectedValueOnce(new Error('boom'));
+      setup();
+      act(() => ctx.load('spotify:playlist:1'));
+      await flush();
+      await flush();
+      expect(h.loadApi).toHaveBeenCalledTimes(1);
+    });
+
+    it('rapid uri changes while loading use the latest uri once', async () => {
+      let resolve!: (a: unknown) => void;
+      h.loadApi.mockReturnValueOnce(new Promise((r) => (resolve = r)));
+      setup();
+      act(() => ctx.load('spotify:playlist:1'));
+      act(() => ctx.load('spotify:playlist:2'));
+      act(() => ctx.load('spotify:playlist:3'));
+      await act(async () => resolve(api()));
+      expect(h.loadApi).toHaveBeenCalledTimes(1);
+      expect(h.createController).toHaveBeenCalledTimes(1);
+      expect(h.createController.mock.calls[0][1]).toMatchObject({ uri: 'spotify:playlist:3' });
+    });
+
+    it('ignores a late result after unmount', async () => {
+      let resolve!: (a: unknown) => void;
+      h.loadApi.mockReturnValueOnce(new Promise((r) => (resolve = r)));
+      const view = setup();
+      act(() => ctx.load('spotify:playlist:1'));
+      view.unmount();
+      await act(async () => resolve(api()));
+      expect(h.createController).not.toHaveBeenCalled();
+    });
+
+    it('destroys a controller delivered after unmount', async () => {
+      let deliver!: (c: unknown) => void;
+      h.createController.mockImplementation((...a: unknown[]) => {
+        deliver = a[2] as (c: unknown) => void;
+      });
+      const view = setup();
+      act(() => ctx.load('spotify:playlist:1'));
+      await flush();
+      view.unmount();
+      deliver(h.controller);
+      expect(h.controller!.destroy).toHaveBeenCalled();
+    });
   });
 });

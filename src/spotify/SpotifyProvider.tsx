@@ -19,7 +19,6 @@ const Ctx = createContext<SpotifyCtx | null>(null);
 const EMBED_HEIGHT = 80;
 const CORNER_WIDTH = 300;
 const CORNER_MARGIN = 16;
-const LOAD_TIMEOUT_MS = 10_000;
 const FOCUS_RECOVERY_MS = 1_500;
 const PREVIEW_MAX_MS = 31_000;
 
@@ -34,6 +33,7 @@ export function SpotifyProvider({ children }: { children: React.ReactNode }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<SpotifyEmbedController | null>(null);
   const startedRef = useRef(false);
+  const attemptRef = useRef(0);
   const readyRef = useRef(false);
   const pendingUriRef = useRef<string | null>(null);
   const appliedUriRef = useRef<string | null>(null);
@@ -56,37 +56,43 @@ export function SpotifyProvider({ children }: { children: React.ReactNode }) {
 
   const start = useCallback(() => {
     startedRef.current = true;
-    let resolved = false;
-    const timer = window.setTimeout(() => {
-      if (!resolved && !unmountedRef.current) setFailed(true);
-    }, LOAD_TIMEOUT_MS);
+    setFailed(false);
+    const attempt = ++attemptRef.current;
+    const isCurrent = () => attemptRef.current === attempt && !unmountedRef.current;
     loadIframeApi().then(
       (api) => {
-        resolved = true;
-        window.clearTimeout(timer);
         const host = hostRef.current;
         const uri = pendingUriRef.current;
-        if (unmountedRef.current || !host || !uri) return;
+        if (!isCurrent() || !host || !uri) return;
         const el = document.createElement('div');
         host.appendChild(el);
         appliedUriRef.current = uri;
         api.createController(el, { uri, width: '100%', height: EMBED_HEIGHT }, (controller) => {
+          if (!isCurrent()) {
+            controller.destroy();
+            el.remove();
+            return;
+          }
           controllerRef.current = controller;
           setHasController(true);
           controller.addListener('ready', () => {
+            if (controllerRef.current !== controller) return;
             readyRef.current = true;
             setReady(true);
             applyPending();
           });
           controller.addListener('playback_update', (e) => {
+            if (controllerRef.current !== controller) return;
             setIsPlaying(!e.data.isPaused);
             setIsPreview(e.data.duration > 0 && e.data.duration <= PREVIEW_MAX_MS);
           });
         });
       },
       () => {
-        window.clearTimeout(timer);
-        if (!unmountedRef.current) setFailed(true);
+        if (!isCurrent()) return;
+        // Allow the next explicit load() to start a fresh attempt.
+        startedRef.current = false;
+        setFailed(true);
       },
     );
   }, [applyPending]);
