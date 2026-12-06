@@ -1,6 +1,6 @@
 import { useApp } from '../state/AppContext'
 
-// Minimal stand-ins; Tasks 11-13 replace these.
+// Minimal stand-ins; Tasks 12-13 replace these.
 function Placeholder({ title }: { title: string }) {
   const { dispatch } = useApp()
   return (
@@ -13,7 +13,5 @@ function Placeholder({ title }: { title: string }) {
   )
 }
 
-export const ReflectionPlaceholder = () => <Placeholder title="How did that go?" />
-export const BreakPlaceholder = () => <Placeholder title="Break" />
 export const HistoryPlaceholder = () => <Placeholder title="History" />
 export const SettingsPlaceholder = () => <Placeholder title="Settings" />

@@ -3,12 +3,9 @@ import { AppProvider, useApp } from './state/AppContext'
 import { SpotifyProvider, useSpotify } from './spotify/SpotifyProvider'
 import StartView from './views/StartView'
 import FocusView from './views/FocusView'
-import {
-  BreakPlaceholder,
-  HistoryPlaceholder,
-  ReflectionPlaceholder,
-  SettingsPlaceholder,
-} from './views/Placeholders'
+import ReflectionView from './views/ReflectionView'
+import BreakView from './views/BreakView'
+import { HistoryPlaceholder, SettingsPlaceholder } from './views/Placeholders'
 
 function Views() {
   const { state } = useApp()
@@ -32,9 +29,9 @@ function Views() {
     case 'focus':
       return <FocusView />
     case 'reflection':
-      return <ReflectionPlaceholder />
+      return <ReflectionView />
     case 'break':
-      return <BreakPlaceholder />
+      return <BreakView />
     case 'history':
       return <HistoryPlaceholder />
     case 'settings':
