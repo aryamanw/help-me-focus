@@ -32,7 +32,8 @@ describe('AppProvider', () => {
       </AppProvider>,
     );
     expect(await screen.findByText('view:start')).toBeTruthy();
-    expect(localStorage.length).toBeGreaterThan(0);
+    // The first save runs in an effect just after the view commits.
+    await waitFor(() => expect(localStorage.length).toBeGreaterThan(0));
   });
 
   it('keeps the owner thought when a second tab autosaves', async () => {
