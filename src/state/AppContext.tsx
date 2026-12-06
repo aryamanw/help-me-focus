@@ -5,6 +5,7 @@ import { loadData, saveData } from '../lib/storage';
 import type { AppData } from '../lib/types';
 import { appReducer, initialState } from './appReducer';
 import type { Action, AppState } from './appReducer';
+import { StorageGate } from './StorageGate';
 
 interface AppContextValue {
   state: AppState;
@@ -19,6 +20,15 @@ function persist(data: AppData): void {
 const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: ReactNode }) {
+  return (
+    <StorageGate>
+      <OwnedAppProvider>{children}</OwnedAppProvider>
+    </StorageGate>
+  );
+}
+
+// Mounted only while this tab owns the writer lock, so it may load and save.
+function OwnedAppProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(appReducer, undefined, () =>
     initialState(loadData(), Date.now()),
   );
@@ -38,6 +48,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const id = setInterval(save, 10_000);
     window.addEventListener('pagehide', save);
     return () => {
+      save(); // shutdown flush, before the gate releases the lock
       clearInterval(id);
       window.removeEventListener('pagehide', save);
     };

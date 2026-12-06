@@ -1,10 +1,11 @@
 import { useEffect } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AppProvider, useApp } from '../state/AppContext'
 import BreakView from './BreakView'
 import FocusView from './FocusView'
+import { renderOwned } from '../test/render'
 
 const spotify = vi.hoisted(() => ({
   isPlaying: false,
@@ -42,8 +43,8 @@ function Harness() {
   return <FocusView />
 }
 
-function setup() {
-  render(
+async function setup() {
+  await renderOwned(
     <AppProvider>
       <Harness />
     </AppProvider>,
@@ -57,9 +58,9 @@ describe('BreakView', () => {
     twoSessions = false
   })
 
-  it("shows only this session's parked thoughts", () => {
+  it("shows only this session's parked thoughts", async () => {
     twoSessions = true
-    setup()
+    await setup()
     expect(screen.getByLabelText('buy milk')).not.toBeChecked()
     expect(screen.queryByText('old thought')).not.toBeInTheDocument()
     expect(screen.getByText('Unchecked thoughts stay in your parked list.')).toBeInTheDocument()
@@ -67,14 +68,14 @@ describe('BreakView', () => {
 
   it('checking a thought marks it done', async () => {
     const user = userEvent.setup()
-    setup()
+    await setup()
     await user.click(screen.getByLabelText('buy milk'))
     expect(screen.getByLabelText('buy milk')).toBeChecked()
   })
 
   it('Continue starts work with same task and next session number', async () => {
     const user = userEvent.setup()
-    setup()
+    await setup()
     await user.click(screen.getByRole('button', { name: 'Continue: Write intro' }))
     expect(screen.getByText('Write intro')).toBeInTheDocument()
     expect(screen.getByText(/session 2 of 4/)).toBeInTheDocument()
@@ -82,7 +83,7 @@ describe('BreakView', () => {
 
   it('Enter continues and Space pauses the break', async () => {
     const user = userEvent.setup()
-    setup()
+    await setup()
     await user.keyboard(' ')
     expect(screen.getByText('paused')).toBeInTheDocument()
     await user.keyboard('{Enter}')
@@ -91,23 +92,23 @@ describe('BreakView', () => {
 
   it('start now skips the break into the next session', async () => {
     const user = userEvent.setup()
-    setup()
+    await setup()
     await user.click(screen.getByRole('button', { name: 'start now' }))
     expect(screen.getByText(/session 2 of 4/)).toBeInTheDocument()
   })
 
   it('switch task returns to the idle screen', async () => {
     const user = userEvent.setup()
-    setup()
+    await setup()
     await user.click(screen.getByRole('button', { name: 'switch task' }))
     expect(screen.queryByText('Break')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Continue/ })).not.toBeInTheDocument()
     expect(screen.getByLabelText('Task')).toBeInTheDocument()
   })
 
-  it('break end shows "Break\'s over" and stays', () => {
+  it('break end shows "Break\'s over" and stays', async () => {
     breakStartOffsetMs = 6 * 60_000
-    setup()
+    await setup()
     expect(screen.getByText("Break's over")).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'start now' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Continue: Write intro' })).toBeInTheDocument()
@@ -115,7 +116,7 @@ describe('BreakView', () => {
 
   it('Enter on a Tab-focused "switch task" only switches task', async () => {
     const user = userEvent.setup()
-    setup()
+    await setup()
     screen.getByRole('button', { name: 'switch task' }).focus()
     await user.keyboard('{Enter}')
     expect(screen.queryByText(/session 2 of 4/)).not.toBeInTheDocument()

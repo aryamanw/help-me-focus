@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from '../App'
 import type { SessionRecord } from '../lib/types'
+import { renderOwned } from '../test/render'
 
 vi.mock('../spotify/iframeApi', () => ({
   loadIframeApi: () => new Promise(() => {}),
@@ -30,7 +31,7 @@ describe('HistoryView', () => {
 
   it('shows empty state', async () => {
     const user = userEvent.setup()
-    render(<App />)
+    await renderOwned(<App />)
     await user.click(screen.getByRole('button', { name: 'History' }))
     expect(screen.getByText('History · last 30 days')).toBeInTheDocument()
     expect(screen.getByText('No sessions yet. Your patterns will show up here.')).toBeInTheDocument()
@@ -40,7 +41,7 @@ describe('HistoryView', () => {
 
   it('Escape goes back to the timer', async () => {
     const user = userEvent.setup()
-    render(<App />)
+    await renderOwned(<App />)
     await user.click(screen.getByRole('button', { name: 'History' }))
     await user.keyboard('{Escape}')
     expect(screen.getByLabelText('Task')).toBeInTheDocument()
@@ -55,7 +56,7 @@ describe('HistoryView', () => {
       },
     ])
     const user = userEvent.setup()
-    render(<App />)
+    await renderOwned(<App />)
     await user.click(screen.getByRole('button', { name: 'History' }))
     expect(screen.getByText('1h 30m')).toBeInTheDocument()
     expect(screen.getByText('Drift by session length')).toBeInTheDocument()

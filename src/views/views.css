@@ -261,3 +261,25 @@ button:disabled { opacity: 0.4; cursor: default; }
   white-space: nowrap;
   border: 0;
 }
+
+.gate {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 0 24px;
+  box-sizing: border-box;
+  text-align: center;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 20px;
+}
+.gate p { margin: 0; max-width: 32em; }
+.gate button {
+  font-family: var(--mono);
+  font-size: 14px;
+  color: var(--accent-2);
+  text-decoration: underline;
+}

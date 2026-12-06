@@ -1,9 +1,10 @@
 import { useEffect } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AppProvider, useApp } from '../state/AppContext'
 import ReflectionView from './ReflectionView'
+import { renderOwned } from '../test/render'
 
 const chime = vi.hoisted(() => vi.fn())
 vi.mock('../lib/chime', () => ({ playChime: chime }))
@@ -22,8 +23,8 @@ function Harness() {
   return <p>view: {state.view}</p>
 }
 
-function setup() {
-  render(
+async function setup() {
+  await renderOwned(
     <AppProvider>
       <Harness />
     </AppProvider>,
@@ -37,21 +38,21 @@ describe('ReflectionView', () => {
     natural = false
   })
 
-  it('chimes once on natural completion', () => {
+  it('chimes once on natural completion', async () => {
     natural = true
-    setup()
+    await setup()
     expect(screen.getByText('How did that go?')).toBeInTheDocument()
     expect(chime).toHaveBeenCalledTimes(1)
   })
 
-  it('does not chime after an early end', () => {
-    setup()
+  it('does not chime after an early end', async () => {
+    await setup()
     expect(chime).not.toHaveBeenCalled()
   })
 
   it('a rating button records the reflection and starts the break', async () => {
     const user = userEvent.setup()
-    setup()
+    await setup()
     await user.click(screen.getByRole('button', { name: 'Drifted a bit' }))
     expect(screen.getByText('view: break')).toBeInTheDocument()
     expect(JSON.stringify(Object.values(localStorage))).toContain('drifted-bit')
@@ -59,7 +60,7 @@ describe('ReflectionView', () => {
 
   it('skip records no reflection', async () => {
     const user = userEvent.setup()
-    setup()
+    await setup()
     await user.click(screen.getByRole('button', { name: 'skip' }))
     expect(screen.getByText('view: break')).toBeInTheDocument()
     expect(JSON.stringify(Object.values(localStorage))).toContain('\\"reflection\\":null')

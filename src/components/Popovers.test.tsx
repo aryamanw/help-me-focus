@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useRef } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -9,6 +9,7 @@ import CornerNav from './CornerNav'
 import ParkedPopover from './ParkedPopover'
 import PlaylistPopover from './PlaylistPopover'
 import Popover from './Popover'
+import { renderOwned } from '../test/render'
 
 function seed(patch: Partial<ReturnType<typeof loadData>>) {
   saveData({ ...loadData(), ...patch })
@@ -36,7 +37,7 @@ describe('popovers', () => {
   it('PlaylistPopover pick calls onPick', async () => {
     seed({ playlists: [lofi] })
     const onPick = vi.fn()
-    render(
+    await renderOwned(
       <AppProvider>
         <PlaylistPopover open onClose={() => {}} value="p1" onPick={onPick} />
       </AppProvider>,
@@ -57,7 +58,7 @@ describe('popovers', () => {
       })),
     )
     const onPick = vi.fn()
-    render(
+    await renderOwned(
       <AppProvider>
         <PlaylistPopover open onClose={() => {}} value={null} onPick={onPick} />
       </AppProvider>,
@@ -73,7 +74,7 @@ describe('popovers', () => {
 
   it('invalid link shows message', async () => {
     const onPick = vi.fn()
-    render(
+    await renderOwned(
       <AppProvider>
         <PlaylistPopover open onClose={() => {}} value={null} onPick={onPick} />
       </AppProvider>,
@@ -87,7 +88,7 @@ describe('popovers', () => {
     const onClose = vi.fn()
     const windowKey = vi.fn()
     window.addEventListener('keydown', windowKey)
-    render(
+    await renderOwned(
       <Popover open onClose={onClose} anchor="right" label="Test">
         <button>inside</button>
       </Popover>,
@@ -101,7 +102,7 @@ describe('popovers', () => {
 
   it('outside pointerdown closes', async () => {
     const onClose = vi.fn()
-    render(
+    await renderOwned(
       <div>
         <button>outside</button>
         <Popover open onClose={onClose} anchor="top-left" label="Test">
@@ -129,15 +130,15 @@ describe('popovers', () => {
         </div>
       )
     }
-    render(<Host />)
+    await renderOwned(<Host />)
     await userEvent.click(screen.getByRole('button', { name: 'trigger' }))
     expect(onClose).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: 'other' }))
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
-  it('restores focus to the previously focused element on close', () => {
-    const { rerender } = render(
+  it('restores focus to the previously focused element on close', async () => {
+    const { rerender } = await renderOwned(
       <div>
         <button>trigger</button>
         <Popover open={false} onClose={() => {}} anchor="right" label="Test">
@@ -167,7 +168,7 @@ describe('popovers', () => {
         <PlaylistPopover open={open} onClose={() => {}} value={null} onPick={() => {}} />
       </AppProvider>
     )
-    const { rerender } = render(ui(true))
+    const { rerender } = await renderOwned(ui(true))
     await userEvent.type(screen.getByPlaceholderText('Paste a Spotify link'), 'nonsense{Enter}')
     await screen.findByText(INVALID_LINK_MSG)
     rerender(ui(false))
@@ -180,7 +181,7 @@ describe('popovers', () => {
     seed({
       parkedThoughts: [{ id: 't1', text: 'email Sam', createdAt: 1, sessionId: '', done: false }],
     })
-    render(
+    await renderOwned(
       <AppProvider>
         <ParkedPopover open onClose={() => {}} />
       </AppProvider>,
@@ -191,7 +192,7 @@ describe('popovers', () => {
   })
 
   it('CornerNav navigates', async () => {
-    render(
+    await renderOwned(
       <AppProvider>
         <CornerNav dimmed={false} />
         <Probe />
@@ -203,8 +204,8 @@ describe('popovers', () => {
     expect(screen.getByText('view:history')).toBeInTheDocument()
   })
 
-  it('CornerNav dimmed disables buttons', () => {
-    render(
+  it('CornerNav dimmed disables buttons', async () => {
+    await renderOwned(
       <AppProvider>
         <CornerNav dimmed />
       </AppProvider>,

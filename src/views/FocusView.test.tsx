@@ -1,13 +1,14 @@
 import { useEffect } from 'react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AppProvider, useApp } from '../state/AppContext'
 import type { Action } from '../state/appReducer'
 import FocusView from './FocusView'
 import App from '../App'
 import { INVALID_LINK_MSG } from '../lib/playlist'
+import { renderOwned } from '../test/render'
 
 const spotify = vi.hoisted(() => ({
   isPlaying: false,
@@ -48,8 +49,8 @@ function Harness() {
   return null
 }
 
-function setup() {
-  render(
+async function setup() {
+  await renderOwned(
     <AppProvider>
       <Harness />
     </AppProvider>,
@@ -72,7 +73,7 @@ describe('FocusView', () => {
 
   it('pressing N opens park input, Enter saves thought and closes it', async () => {
     const user = userEvent.setup()
-    setup()
+    await setup()
     await user.keyboard('n')
     const input = screen.getByLabelText('Park a thought')
     await user.type(input, 'buy milk{Enter}')
@@ -83,7 +84,7 @@ describe('FocusView', () => {
 
   it('Esc shows end confirmation; Enter ends to reflection', async () => {
     const user = userEvent.setup()
-    setup()
+    await setup()
     await user.keyboard('{Escape}')
     expect(screen.getByText('End session? Enter / Esc')).toBeInTheDocument()
     await user.keyboard('{Enter}')
@@ -92,7 +93,7 @@ describe('FocusView', () => {
 
   it('end-confirm buttons: End session goes to reflection', async () => {
     const user = userEvent.setup()
-    setup()
+    await setup()
     await user.click(screen.getByRole('button', { name: '[Esc] end' }))
     await user.click(screen.getByRole('button', { name: 'End session' }))
     expect(screen.getByText('How did that go?')).toBeInTheDocument()
@@ -100,13 +101,13 @@ describe('FocusView', () => {
 
   it('end-confirm buttons: Keep going cancels', async () => {
     const user = userEvent.setup()
-    setup()
+    await setup()
     await user.click(screen.getByRole('button', { name: '[Esc] end' }))
     await user.click(screen.getByRole('button', { name: 'Keep going' }))
     expect(screen.queryByText('End session? Enter / Esc')).not.toBeInTheDocument()
   })
 
-  it('turntable label gets the full playlist title', () => {
+  it('turntable label gets the full playlist title', async () => {
     localStorage.setItem(
       'help-me-focus',
       JSON.stringify({
@@ -117,20 +118,20 @@ describe('FocusView', () => {
       }),
     )
     harnessPlaylistId = 'p1'
-    setup()
+    await setup()
     expect(screen.getByText('Deep Focus Classics')).toBeInTheDocument()
   })
 
   it('Esc twice cancels the confirmation', async () => {
     const user = userEvent.setup()
-    setup()
+    await setup()
     await user.keyboard('{Escape}{Escape}')
     expect(screen.queryByText('End session? Enter / Esc')).not.toBeInTheDocument()
   })
 
   it('Space toggles paused label and music', async () => {
     const user = userEvent.setup()
-    setup()
+    await setup()
     expect(screen.queryByText(/paused/)).not.toBeInTheDocument()
     await user.keyboard(' ')
     expect(screen.getByText(/paused/)).toBeInTheDocument()
@@ -140,50 +141,50 @@ describe('FocusView', () => {
     expect(spotify.play).toHaveBeenCalled()
   })
 
-  it('turntable spins when spotify isPlaying', () => {
+  it('turntable spins when spotify isPlaying', async () => {
     spotify.isPlaying = true
-    setup()
+    await setup()
     expect(screen.getByRole('img', { name: 'Turntable, playing' })).toBeInTheDocument()
   })
 
-  it('shows the halfway check-in once elapsed passes half', () => {
+  it('shows the halfway check-in once elapsed passes half', async () => {
     startOffsetMs = 13 * 60_000
-    setup()
+    await setup()
     expect(screen.getByText('Still on it?')).toBeInTheDocument()
   })
 
-  it('does not show the check-in before halfway or when disabled', () => {
-    setup()
+  it('does not show the check-in before halfway or when disabled', async () => {
+    await setup()
     expect(screen.queryByText('Still on it?')).not.toBeInTheDocument()
   })
 
-  it('does not show the check-in when disabled', () => {
+  it('does not show the check-in when disabled', async () => {
     startOffsetMs = 13 * 60_000
     settingsPatch = { checkInEnabled: false }
-    setup()
+    await setup()
     expect(screen.queryByText('Still on it?')).not.toBeInTheDocument()
   })
 
-  it('shows how long you were away after returning to the tab', () => {
-    setup()
+  it('shows how long you were away after returning to the tab', async () => {
+    await setup()
     const t = Date.now()
     act(() => send({ type: 'TAB_HIDDEN', now: t }))
     act(() => send({ type: 'TAB_VISIBLE', now: t + 6 * 60_000 - 1 }))
     expect(screen.getByText('You were away 6 min')).toBeInTheDocument()
   })
 
-  it('shows the preview hint once and records it as seen', () => {
+  it('shows the preview hint once and records it as seen', async () => {
     spotify.isPreview = true
-    setup()
+    await setup()
     expect(
       screen.getByText('Log into Spotify in this browser for full tracks.'),
     ).toBeInTheDocument()
     expect(JSON.stringify(Object.values(localStorage))).toContain('\\"previewHintSeen\\":true')
   })
 
-  it('shows no task text when the task is empty while running', () => {
+  it('shows no task text when the task is empty while running', async () => {
     harnessTask = ''
-    setup()
+    await setup()
     expect(screen.getByText('25:00')).toBeInTheDocument()
     expect(screen.queryByLabelText('Task')).not.toBeInTheDocument()
   })
@@ -215,8 +216,8 @@ describe('idle focus screen', () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('no network')))
   })
 
-  it('opens on idle screen with 25:00 and the optional task line', () => {
-    render(<App />)
+  it('opens on idle screen with 25:00 and the optional task line', async () => {
+    await renderOwned(<App />)
     expect(screen.queryByText('What are you doing right now?')).not.toBeInTheDocument()
     expect(screen.getByText('25:00')).toBeInTheDocument()
     const input = screen.getByLabelText('Task')
@@ -228,7 +229,7 @@ describe('idle focus screen', () => {
 
   it('Space on idle starts session with empty task', async () => {
     const user = userEvent.setup()
-    render(<App />)
+    await renderOwned(<App />)
     await user.keyboard(' ')
     expect(screen.queryByLabelText('Task')).not.toBeInTheDocument()
     expect(screen.getByText(/session 1 of/)).toBeInTheDocument()
@@ -237,14 +238,14 @@ describe('idle focus screen', () => {
 
   it('clicking the hint starts the session', async () => {
     const user = userEvent.setup()
-    render(<App />)
+    await renderOwned(<App />)
     await user.click(screen.getByRole('button', { name: 'space · start' }))
     expect(screen.getByText(/session 1 of/)).toBeInTheDocument()
   })
 
   it('typing a task then Enter starts with that task', async () => {
     const user = userEvent.setup()
-    render(<App />)
+    await renderOwned(<App />)
     await user.type(screen.getByLabelText('Task'), '  Write intro {Enter}')
     expect(screen.getByText('Write intro')).toBeInTheDocument()
     expect(screen.getByText(/session 1 of/)).toBeInTheDocument()
@@ -252,7 +253,7 @@ describe('idle focus screen', () => {
 
   it('typing space/n/t in task input does not start, park or refocus', async () => {
     const user = userEvent.setup()
-    render(<App />)
+    await renderOwned(<App />)
     const input = screen.getByLabelText('Task')
     await user.click(input)
     await user.keyboard('a n t b')
@@ -264,7 +265,7 @@ describe('idle focus screen', () => {
 
   it('T focuses the task input without typing a t', async () => {
     const user = userEvent.setup()
-    render(<App />)
+    await renderOwned(<App />)
     await user.keyboard('t')
     expect(screen.getByLabelText('Task')).toHaveFocus()
     expect(screen.getByLabelText('Task')).toHaveValue('')
@@ -272,7 +273,7 @@ describe('idle focus screen', () => {
 
   it('Space with no playlist calls spotify.pause and not play', async () => {
     const user = userEvent.setup()
-    render(<App />)
+    await renderOwned(<App />)
     await user.keyboard(' ')
     expect(spotify.pause).toHaveBeenCalled()
     expect(spotify.play).not.toHaveBeenCalled()
@@ -281,7 +282,7 @@ describe('idle focus screen', () => {
   it('Space with a remembered playlist plays it', async () => {
     seed({ settings: { lastPlaylistId: 'p1' } })
     const user = userEvent.setup()
-    render(<App />)
+    await renderOwned(<App />)
     expect(spotify.load).toHaveBeenCalledWith('spotify:playlist:p1')
     await user.keyboard(' ')
     expect(spotify.play).toHaveBeenCalled()
@@ -291,7 +292,7 @@ describe('idle focus screen', () => {
   it('clicking the record opens the playlist popover, picking loads without play and persists lastPlaylistId', async () => {
     seed()
     const user = userEvent.setup()
-    render(<App />)
+    await renderOwned(<App />)
     await user.click(screen.getByRole('button', { name: 'Choose music' }))
     await user.click(screen.getByRole('button', { name: 'Lofi Beats' }))
     expect(spotify.load).toHaveBeenCalledWith('spotify:playlist:p1')
@@ -304,7 +305,7 @@ describe('idle focus screen', () => {
   it('No music pauses and clears lastPlaylistId', async () => {
     seed({ settings: { lastPlaylistId: 'p1' } })
     const user = userEvent.setup()
-    render(<App />)
+    await renderOwned(<App />)
     await user.click(screen.getByRole('button', { name: 'Choose music' }))
     await user.click(screen.getByRole('button', { name: 'No music' }))
     expect(spotify.pause).toHaveBeenCalled()
@@ -317,7 +318,7 @@ describe('idle focus screen', () => {
       vi.fn().mockResolvedValue({ ok: true, json: async () => ({ title: 'Lofi Beats', thumbnail_url: 'x.jpg' }) }),
     )
     const user = userEvent.setup()
-    render(<App />)
+    await renderOwned(<App />)
     await user.click(screen.getByRole('button', { name: 'Choose music' }))
     await user.type(screen.getByLabelText('Paste a Spotify link'), 'https://open.spotify.com/playlist/abc123{Enter}')
     await waitFor(() => expect(spotify.load).toHaveBeenCalledWith('spotify:playlist:abc123'))
@@ -327,7 +328,7 @@ describe('idle focus screen', () => {
 
   it('invalid link shows message', async () => {
     const user = userEvent.setup()
-    render(<App />)
+    await renderOwned(<App />)
     await user.click(screen.getByRole('button', { name: 'Choose music' }))
     await user.type(screen.getByLabelText('Paste a Spotify link'), 'nope')
     await user.click(screen.getByRole('button', { name: 'Add' }))
@@ -336,7 +337,7 @@ describe('idle focus screen', () => {
 
   it('end session, reflection, break, switch task returns to idle with clock reset and empty task line', async () => {
     const user = userEvent.setup()
-    render(<App />)
+    await renderOwned(<App />)
     await user.type(screen.getByLabelText('Task'), 'Write{Enter}')
     await user.keyboard('{Escape}{Enter}')
     await user.click(screen.getByRole('button', { name: 'skip' }))
@@ -348,7 +349,7 @@ describe('idle focus screen', () => {
 
   it('the Spotify slot is the same element, in the same place, idle and running', async () => {
     const user = userEvent.setup()
-    const { container } = render(<App />)
+    const { container } = await renderOwned(<App />)
     const slot = container.querySelector('.focus__slot')
     const before = Array.from(slot!.parentElement!.parentElement!.children).indexOf(slot!.parentElement!)
     await user.keyboard(' ')
@@ -359,7 +360,7 @@ describe('idle focus screen', () => {
 
   it('CornerNav dimmed while running', async () => {
     const user = userEvent.setup()
-    render(<App />)
+    await renderOwned(<App />)
     expect(screen.getByRole('button', { name: 'History' })).toBeEnabled()
     await user.keyboard(' ')
     expect(screen.getByRole('button', { name: 'History' })).toBeDisabled()
@@ -368,7 +369,7 @@ describe('idle focus screen', () => {
 
   it('N parks while idle and the parked chip shows 1', async () => {
     const user = userEvent.setup()
-    render(<App />)
+    await renderOwned(<App />)
     await user.keyboard('n')
     await user.type(screen.getByLabelText('Park a thought'), 'buy milk{Enter}')
     const chip = screen.getByRole('button', { name: /1 parked/ })
@@ -379,7 +380,7 @@ describe('idle focus screen', () => {
   it('Space after picking a playlist by mouse starts the session, not the popover', async () => {
     seed()
     const user = userEvent.setup()
-    render(<App />)
+    await renderOwned(<App />)
     await user.click(screen.getByRole('button', { name: 'Choose music' }))
     await user.click(screen.getByRole('button', { name: 'Lofi Beats' }))
     expect(screen.getByRole('button', { name: 'Choose music' })).not.toHaveFocus()
@@ -391,7 +392,7 @@ describe('idle focus screen', () => {
   it('Space after closing the playlist popover with Escape starts the session', async () => {
     seed()
     const user = userEvent.setup()
-    render(<App />)
+    await renderOwned(<App />)
     await user.click(screen.getByRole('button', { name: 'Choose music' }))
     await user.keyboard('{Escape}')
     expect(screen.getByRole('button', { name: 'Choose music' })).not.toHaveFocus()
@@ -401,7 +402,7 @@ describe('idle focus screen', () => {
 
   it('Space after closing the parked popover by clicking outside starts the session', async () => {
     const user = userEvent.setup()
-    render(<App />)
+    await renderOwned(<App />)
     await user.keyboard('n')
     await user.type(screen.getByLabelText('Park a thought'), 'buy milk{Enter}')
     await user.click(screen.getByRole('button', { name: /1 parked/ }))
@@ -414,7 +415,7 @@ describe('idle focus screen', () => {
   it('Space while the popover panel itself has focus neither starts a session nor closes it', async () => {
     seed()
     const user = userEvent.setup()
-    render(<App />)
+    await renderOwned(<App />)
     await user.click(screen.getByRole('button', { name: 'Choose music' }))
     expect(screen.getByRole('dialog', { name: 'Playlists' })).toHaveFocus()
     await user.keyboard(' ')

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 import { AppProvider } from '../state/AppContext';
 import type { WebMcpTool } from '../lib/webmcp';
 
@@ -34,7 +34,7 @@ afterEach(() => {
 describe('useWebMcp in AppProvider', () => {
   it('registers idle tools and swaps them when a session starts', async () => {
     render(<AppProvider>{null}</AppProvider>);
-    expect(live()).toContain('start-focus-session');
+    await waitFor(() => expect(live()).toContain('start-focus-session'));
     expect(live()).not.toContain('set-timer-paused');
 
     await act(async () => {
@@ -48,6 +48,7 @@ describe('useWebMcp in AppProvider', () => {
 
   it('reads fresh state in long-lived tools', async () => {
     render(<AppProvider>{null}</AppProvider>);
+    await waitFor(() => expect(live()).toContain('get-focus-status'));
     const status = liveTool('get-focus-status');
     await act(async () => {
       await liveTool('park-thought').execute({ text: 'later' });
@@ -56,14 +57,35 @@ describe('useWebMcp in AppProvider', () => {
     expect(JSON.parse(out.content[0].text).parkedThoughts).toBe(1);
   });
 
-  it('unregisters everything on unmount', () => {
+  it('unregisters everything on unmount', async () => {
     const { unmount } = render(<AppProvider>{null}</AppProvider>);
+    await waitFor(() => expect(live()).not.toEqual([]));
     unmount();
     expect(live()).toEqual([]);
   });
 
-  it('does nothing without WebMCP', () => {
+  it('does nothing without WebMCP', async () => {
     delete (document as unknown as Record<string, unknown>).modelContext;
     expect(() => render(<AppProvider>{null}</AppProvider>)).not.toThrow();
+    await act(async () => {});
+  });
+
+  it('registers no tools in a tab that does not own the lock', async () => {
+    const owner = render(<AppProvider>{null}</AppProvider>);
+    await waitFor(() => expect(live()).not.toEqual([]));
+    owner.unmount();
+    expect(live()).toEqual([]);
+    const held = render(<AppProvider>{null}</AppProvider>);
+    await waitFor(() => expect(live()).not.toEqual([]));
+    regs = [];
+    const blocked = render(
+      <AppProvider>
+        <p>blocked child</p>
+      </AppProvider>,
+    );
+    expect(await blocked.findByText(/already open in another tab/)).toBeTruthy();
+    expect(blocked.queryByText('blocked child')).toBeNull();
+    expect(regs).toEqual([]);
+    held.unmount();
   });
 });

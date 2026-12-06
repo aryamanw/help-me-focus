@@ -1,7 +1,8 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from '../App'
+import { renderOwned } from '../test/render'
 
 vi.mock('../spotify/iframeApi', () => ({
   loadIframeApi: () => new Promise(() => {}),
@@ -13,7 +14,7 @@ function stored() {
 
 async function openSettings() {
   const user = userEvent.setup()
-  render(<App />)
+  await renderOwned(<App />)
   await user.click(screen.getByRole('button', { name: 'Settings' }))
   return user
 }

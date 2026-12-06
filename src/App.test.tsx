@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import App from './App'
+import { renderOwned } from './test/render'
 
 vi.mock('./spotify/iframeApi', () => ({
   loadIframeApi: () => new Promise(() => {}),
@@ -9,8 +10,8 @@ vi.mock('./spotify/iframeApi', () => ({
 describe('App', () => {
   beforeEach(() => localStorage.clear())
 
-  it('opens straight onto the idle focus screen', () => {
-    render(<App />)
+  it('opens straight onto the idle focus screen', async () => {
+    await renderOwned(<App />)
     expect(screen.getByLabelText('Task')).toBeInTheDocument()
   })
 })
