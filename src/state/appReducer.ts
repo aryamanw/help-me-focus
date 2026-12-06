@@ -8,6 +8,7 @@ import type {
   TimerState,
 } from '../lib/types';
 import {
+  completionAt,
   elapsedMs,
   isComplete,
   isRunning,
@@ -97,16 +98,26 @@ function upsertSession(sessions: SessionRecord[], record: SessionRecord): Sessio
     : [...sessions, record];
 }
 
-function finishWork(s: AppState, now: number, completed: boolean): AppState {
+// Clamp an event time to the running work timer's deadline so late events add no time.
+function boundedNow(s: AppState, now: number): number {
+  const a = s.data.activeSession;
+  const deadline = a && a.timer.phase === 'work' ? completionAt(a.timer) : null;
+  return deadline === null ? now : Math.min(now, deadline);
+}
+
+function finishWork(s: AppState, now: number): AppState {
   const a = s.data.activeSession;
   if (!a || a.timer.phase !== 'work') return s;
-  const focusedMs = Math.min(elapsedMs(a.timer, now), a.timer.durationMs);
-  const away = onVisible(s.away, now);
+  // Reaching the deadline is natural completion, stamped at the deadline itself.
+  const completed = isComplete(a.timer, now);
+  const endedAt = boundedNow(s, now);
+  const focusedMs = Math.min(elapsedMs(a.timer, endedAt), a.timer.durationMs);
+  const away = onVisible(s.away, endedAt);
   const pending: SessionRecord = {
     id: a.sessionId,
     task: a.task,
     startedAt: a.startedAt,
-    endedAt: now,
+    endedAt,
     plannedMinutes: Math.round(a.timer.durationMs / 60_000),
     focusedMs,
     completed,
@@ -171,13 +182,13 @@ export function appReducer(s: AppState, a: Action): AppState {
       return { ...s, confirmingEnd: false };
 
     case 'CONFIRM_END':
-      return s.view === 'focus' ? finishWork(s, a.now, false) : s;
+      return s.view === 'focus' ? finishWork(s, a.now) : s;
 
     case 'TICK': {
       const act = s.data.activeSession;
       if (!act) return s;
       if (s.view === 'focus' && act.timer.phase === 'work') {
-        return isComplete(act.timer, a.now) ? finishWork(s, a.now, true) : s;
+        return isComplete(act.timer, a.now) ? finishWork(s, a.now) : s;
       }
       if (s.view === 'break' && isRunning(act.timer) && isComplete(act.timer, a.now)) {
         return withTimer(s, {
@@ -242,7 +253,7 @@ export function appReducer(s: AppState, a: Action): AppState {
 
     case 'TAB_VISIBLE': {
       const act = s.data.activeSession;
-      const away = onVisible(s.away, a.now);
+      const away = onVisible(s.away, boundedNow(s, a.now));
       if (!act) return { ...s, away };
       return {
         ...withActive(s, { ...act, awayMs: away.awayMs, awayCount: away.awayCount }),
@@ -304,7 +315,10 @@ export function initialState(data: AppData, now: number): AppState {
   }
   // Pause at the last save, so time the tab was closed is not counted as focus.
   const savedAt = typeof act.savedAt === 'number' ? Math.min(act.savedAt, now) : now;
-  const restored: ActiveSession = { ...act, savedAt, timer: pauseTimer(act.timer, savedAt) };
+  // A timer already past its deadline at the checkpoint stops at the deadline.
+  const deadline = completionAt(act.timer);
+  const stopAt = deadline === null ? savedAt : Math.min(savedAt, deadline);
+  const restored: ActiveSession = { ...act, savedAt, timer: pauseTimer(act.timer, stopAt) };
   // An ended work session already has its record; resume at Reflection, not Focus.
   const ended =
     restored.timer.phase === 'work'

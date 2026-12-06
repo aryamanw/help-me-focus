@@ -295,4 +295,54 @@ describe('appReducer', () => {
       expect(s.data.sessions[0]).toMatchObject({ awayMs: MIN, awayCount: 1 });
     });
   });
+
+  describe('deadline-bounded accounting', () => {
+    const expected = { focusedMs: 25 * MIN, awayMs: 24 * MIN, endedAt: T0 + 25 * MIN };
+    const late = T0 + 120 * MIN;
+    const hidden = { type: 'TAB_HIDDEN', now: T0 + MIN } as const;
+
+    it('caps a delayed completion at minute 25 in both event orders', () => {
+      const a = run(start(), hidden, { type: 'TICK', now: late }, { type: 'TAB_VISIBLE', now: late });
+      expect(a.pendingSession).toMatchObject({ ...expected, completed: true });
+      const b = run(start(), hidden, { type: 'TAB_VISIBLE', now: late }, { type: 'TICK', now: late });
+      expect(b.pendingSession).toMatchObject({ ...expected, completed: true });
+      expect(b.data.activeSession).toMatchObject({ awayMs: 24 * MIN, awayCount: 1 });
+    });
+
+    it('caps with a pause/resume offset', () => {
+      const pre = run(
+        start(),
+        { type: 'TOGGLE_PAUSE', now: T0 + 5 * MIN },
+        { type: 'TOGGLE_PAUSE', now: T0 + 15 * MIN },
+        { type: 'TAB_HIDDEN', now: T0 + 16 * MIN },
+      );
+      const end = T0 + 35 * MIN;
+      const a = run(pre, { type: 'TICK', now: late }, { type: 'TAB_VISIBLE', now: late });
+      const b = run(pre, { type: 'TAB_VISIBLE', now: late }, { type: 'TICK', now: late });
+      for (const s of [a, b]) {
+        expect(s.pendingSession).toMatchObject({
+          focusedMs: 25 * MIN, awayMs: end - (T0 + 16 * MIN), endedAt: end, completed: true,
+        });
+      }
+    });
+
+    it('early end keeps its timestamp and is not completed; end at the deadline is natural', () => {
+      const early = run(start(), { type: 'CONFIRM_END', now: T0 + 10 * MIN });
+      expect(early.pendingSession).toMatchObject({ endedAt: T0 + 10 * MIN, completed: false, focusedMs: 10 * MIN });
+      const exact = run(start(), { type: 'CONFIRM_END', now: T0 + 25 * MIN });
+      expect(exact.pendingSession).toMatchObject({ endedAt: T0 + 25 * MIN, completed: true });
+      const lateEnd = run(start(), { type: 'CONFIRM_END', now: late });
+      expect(lateEnd.pendingSession).toMatchObject({ endedAt: T0 + 25 * MIN, completed: true });
+    });
+
+    it('reloading a timer expired at its checkpoint uses its deadline and adds no closed time', () => {
+      localStorage.clear();
+      const a = start().data.activeSession!;
+      saveData({ ...emptyData(), activeSession: { ...a, savedAt: late } });
+      const r = initialState(loadData(), late + 10 * MIN);
+      expect(r.data.activeSession!.timer.accumulatedMs).toBe(25 * MIN);
+      const done = run(r, { type: 'TICK', now: late + 10 * MIN });
+      expect(done.pendingSession).toMatchObject({ focusedMs: 25 * MIN, completed: true, awayMs: 0 });
+    });
+  });
 });

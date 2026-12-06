@@ -15,7 +15,8 @@ function Harness() {
   const { state, dispatch } = useApp()
   useEffect(() => {
     const t = Date.now()
-    dispatch({ type: 'START_SESSION', task: 'Write intro', playlistId: null, now: t - 26 * 60_000 })
+    const started = t - (natural ? 26 : 10) * 60_000
+    dispatch({ type: 'START_SESSION', task: 'Write intro', playlistId: null, now: started })
     if (natural) dispatch({ type: 'TICK', now: t })
     else dispatch({ type: 'CONFIRM_END', now: t })
   }, [dispatch])

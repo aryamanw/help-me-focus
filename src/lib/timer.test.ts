@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   startTimer, pauseTimer, resumeTimer, elapsedMs, remainingMs,
-  isComplete, isRunning, nextBreak, nextCycleIndex, formatMs,
+  isComplete, isRunning, nextBreak, nextCycleIndex, formatMs, completionAt,
 } from './timer';
 import type { Settings } from './types';
 
@@ -59,5 +59,14 @@ describe('timer', () => {
     const t = startTimer('work', MIN, 0);
     expect(resumeTimer(t, 5000)).toEqual(t);
     expect(isRunning(t)).toBe(true);
+  });
+
+  it('completionAt is null when paused, else the deadline', () => {
+    const t = startTimer('work', 25 * MIN, 1000);
+    expect(completionAt(t)).toBe(1000 + 25 * MIN);
+    expect(completionAt(pauseTimer(t, 1000 + 10 * MIN))).toBeNull();
+    const resumed = resumeTimer(pauseTimer(t, 1000 + 10 * MIN), 50 * MIN);
+    expect(completionAt(resumed)).toBe(50 * MIN + 15 * MIN);
+    expect(completionAt({ ...t, accumulatedMs: 30 * MIN })).toBe(1000);
   });
 });

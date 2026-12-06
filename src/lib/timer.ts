@@ -24,6 +24,11 @@ export function remainingMs(t: TimerState, now: number): number {
   return Math.max(0, t.durationMs - elapsedMs(t, now));
 }
 
+/** Wall-clock time a running timer reaches its duration; null while paused. */
+export function completionAt(t: TimerState): number | null {
+  return t.runningSince === null ? null : t.runningSince + Math.max(0, t.durationMs - t.accumulatedMs);
+}
+
 export function isComplete(t: TimerState, now: number): boolean {
   return remainingMs(t, now) === 0;
 }
