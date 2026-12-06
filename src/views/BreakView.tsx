@@ -77,7 +77,7 @@ export default function BreakView() {
                   </li>
                 ))}
               </ul>
-              <p className="break__note">Unchecked thoughts stay on your start card.</p>
+              <p className="break__note">Unchecked thoughts stay in your parked list.</p>
             </>
           )}
         </section>

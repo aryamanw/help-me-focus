@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
-import { useApp } from '../state/AppContext'
 import type { RefObject } from 'react'
+import { useApp } from '../state/AppContext'
 import Popover from './Popover'
 import { usePlaylistAdd } from './usePlaylistAdd'
 

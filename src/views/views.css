@@ -77,8 +77,8 @@ button:disabled { opacity: 0.4; cursor: default; }
 .focus__slot { width: 300px; height: 80px; }
 .focus__hints {
   position: absolute;
-  left: 0;
-  right: 0;
+  left: 160px;
+  right: 160px;
   bottom: 20px;
   height: 28px;
   display: flex;

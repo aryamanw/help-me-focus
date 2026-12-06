@@ -62,7 +62,7 @@ describe('BreakView', () => {
     setup()
     expect(screen.getByLabelText('buy milk')).not.toBeChecked()
     expect(screen.queryByText('old thought')).not.toBeInTheDocument()
-    expect(screen.getByText('Unchecked thoughts stay on your start card.')).toBeInTheDocument()
+    expect(screen.getByText('Unchecked thoughts stay in your parked list.')).toBeInTheDocument()
   })
 
   it('checking a thought marks it done', async () => {

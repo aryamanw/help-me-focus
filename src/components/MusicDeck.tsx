@@ -18,7 +18,7 @@ export default function MusicDeck({ playlist, pickable, selectedId, onPick }: Mu
   const spotify = useSpotify()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLButtonElement>(null)
-  const open_ = open && pickable
+  const isOpen = open && pickable
 
   return (
     <div className="focus__right">
@@ -38,7 +38,7 @@ export default function MusicDeck({ playlist, pickable, selectedId, onPick }: Mu
           />
         )}
         <PlaylistPopover
-          open={open_}
+          open={isOpen}
           onClose={() => setOpen(false)}
           anchor="left"
           triggerRef={ref}
