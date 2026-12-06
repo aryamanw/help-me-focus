@@ -23,10 +23,17 @@ export default function Popover({ open, onClose, anchor, label, triggerRef, chil
     const previous = document.activeElement as HTMLElement | null
     ref.current?.focus()
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      e.stopPropagation()
-      e.preventDefault()
-      onCloseRef.current()
+      if (e.key === 'Escape') {
+        e.stopPropagation()
+        e.preventDefault()
+        onCloseRef.current()
+        return
+      }
+      // Shortcut keys typed while the panel itself is focused must not reach the window handler.
+      if (e.target === ref.current && (e.key === ' ' || e.key === 'n' || e.key === 't')) {
+        e.stopPropagation()
+        e.preventDefault()
+      }
     }
     const onPointer = (e: PointerEvent) => {
       const t = e.target as Node

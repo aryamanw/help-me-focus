@@ -11,7 +11,7 @@ export default function ParkedChip() {
   if (n === 0) return null
   return (
     <div className="focus__parked">
-      <button ref={ref} type="button" className="focus__chip" onClick={() => setOpen((o) => !o)}>
+      <button ref={ref} type="button" className="focus__chip" onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen((o) => !o)}>
         <span aria-hidden="true">●</span> {n} parked
       </button>
       <ParkedPopover open={open} onClose={() => setOpen(false)} triggerRef={ref} />

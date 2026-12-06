@@ -34,6 +34,7 @@ export default function MusicDeck({ playlist, pickable, selectedId, onPick }: Mu
             type="button"
             className="focus__deck-btn"
             aria-label="Choose music"
+            onMouseDown={(e) => e.preventDefault()}
             onClick={() => setOpen((o) => !o)}
           />
         )}
