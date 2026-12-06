@@ -33,6 +33,8 @@ describe('SettingsView', () => {
     const input = screen.getByLabelText('Work (min)')
     await user.clear(input)
     await user.type(input, '30')
+    expect(stored().settings?.workMin ?? 25).toBe(25)
+    await user.tab()
     await waitFor(() => expect(stored().settings.workMin).toBe(30))
   })
 
@@ -40,8 +42,8 @@ describe('SettingsView', () => {
     const user = await openSettings()
     const input = screen.getByLabelText('Work (min)') as HTMLInputElement
     await user.clear(input)
-    await user.type(input, '0')
-    expect(input.value).toBe('0')
+    await user.type(input, '500')
+    expect(input.value).toBe('500')
     expect(stored().settings?.workMin ?? 25).toBe(25)
     await user.tab()
     expect(input.value).toBe('25')

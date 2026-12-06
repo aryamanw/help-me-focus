@@ -27,19 +27,18 @@ export default function SettingsView() {
 
   const update = (patch: Partial<Settings>) => dispatch({ type: 'UPDATE_SETTINGS', patch })
 
-  const onNumberChange = (f: (typeof NUMBER_FIELDS)[number], text: string) => {
-    setDrafts((d) => ({ ...d, [f.key]: text }))
+  const commitNumber = (f: (typeof NUMBER_FIELDS)[number]) => {
+    const text = drafts[f.key]
+    if (text === undefined) return
     const n = Number(text)
     if (text.trim() !== '' && Number.isInteger(n) && n >= f.min && n <= f.max) {
       update({ [f.key]: n })
     }
-  }
-
-  const clearDraft = (key: NumberKey) =>
     setDrafts((d) => {
-      const { [key]: _drop, ...rest } = d
+      const { [f.key]: _drop, ...rest } = d
       return rest
     })
+  }
 
   const onExport = () => {
     const blob = new Blob([exportData(state.data)], { type: 'application/json' })
@@ -82,8 +81,11 @@ export default function SettingsView() {
               min={f.min}
               max={f.max}
               value={drafts[f.key] ?? String(settings[f.key])}
-              onChange={(e) => onNumberChange(f, e.target.value)}
-              onBlur={() => clearDraft(f.key)}
+              onChange={(e) => setDrafts((d) => ({ ...d, [f.key]: e.target.value }))}
+              onBlur={() => commitNumber(f)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.currentTarget.blur()
+              }}
             />
           </label>
         ))}
