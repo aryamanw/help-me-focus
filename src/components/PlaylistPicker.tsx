@@ -1,6 +1,5 @@
-import { useState } from 'react'
 import { useApp } from '../state/AppContext'
-import { INVALID_LINK_MSG, resolvePlaylist } from '../lib/playlist'
+import { usePlaylistAdd } from './usePlaylistAdd'
 
 interface PlaylistPickerProps {
   value: string | null
@@ -8,29 +7,8 @@ interface PlaylistPickerProps {
 }
 
 export default function PlaylistPicker({ value, onChange }: PlaylistPickerProps) {
-  const { state, dispatch } = useApp()
-  const [link, setLink] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-
-  const add = async () => {
-    setBusy(true)
-    try {
-      const r = await resolvePlaylist(link)
-      if (!r.ok) {
-        setError(r.error)
-        return
-      }
-      dispatch({ type: 'ADD_PLAYLIST', playlist: r.playlist })
-      onChange(r.playlist.id)
-      setLink('')
-      setError(null)
-    } catch {
-      setError(INVALID_LINK_MSG)
-    } finally {
-      setBusy(false)
-    }
-  }
+  const { state } = useApp()
+  const { link, setLink, error, busy, add } = usePlaylistAdd(onChange)
 
   return (
     <div className="picker">
@@ -51,10 +29,7 @@ export default function PlaylistPicker({ value, onChange }: PlaylistPickerProps)
           aria-label="Paste a Spotify playlist or album link"
           placeholder="Paste a Spotify playlist or album link"
           value={link}
-          onChange={(e) => {
-            setLink(e.target.value)
-            setError(null)
-          }}
+          onChange={(e) => setLink(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
               e.preventDefault()
