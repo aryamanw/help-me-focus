@@ -9,8 +9,8 @@ vi.mock('./spotify/iframeApi', () => ({
 describe('App', () => {
   beforeEach(() => localStorage.clear())
 
-  it('renders the start card prompt', () => {
+  it('opens straight onto the idle focus screen', () => {
     render(<App />)
-    expect(screen.getByText('What are you doing right now?')).toBeInTheDocument()
+    expect(screen.getByLabelText('Task')).toBeInTheDocument()
   })
 })

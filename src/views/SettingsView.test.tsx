@@ -113,7 +113,7 @@ describe('SettingsView', () => {
     const file = new File([JSON.stringify(data)], 'ok.json', { type: 'application/json' })
     fireEvent.change(screen.getByLabelText('Import data'), { target: { files: [file] } })
     await waitFor(() => expect(stored().settings.workMin).toBe(40))
-    expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Task')).toBeInTheDocument()
   })
 
   it('declining the confirm keeps data', async () => {

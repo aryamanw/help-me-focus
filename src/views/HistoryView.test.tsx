@@ -35,7 +35,7 @@ describe('HistoryView', () => {
     expect(screen.getByText('History · last 30 days')).toBeInTheDocument()
     expect(screen.getByText('No sessions yet. Your patterns will show up here.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '← Back' }))
-    expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Task')).toBeInTheDocument()
   })
 
   it('shows a populated tile', async () => {

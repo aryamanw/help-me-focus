@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-export type ShortcutKey = 'n' | ' ' | 'Escape' | 'Enter';
+export type ShortcutKey = 'n' | 't' | ' ' | 'Escape' | 'Enter';
 export type ShortcutMap = Partial<Record<ShortcutKey, () => void>>;
 
 function isTextTarget(target: EventTarget | null): target is HTMLElement {
@@ -60,8 +60,14 @@ export function useShortcuts(map: ShortcutMap, enabled: boolean): void {
         return;
       }
 
-      if (event.key.toLowerCase() === 'n') {
-        mapRef.current.n?.();
+      const key = event.key.toLowerCase();
+      // Keep the letter from being typed into the input the handler just focused.
+      if (key === 'n' && mapRef.current.n) {
+        event.preventDefault();
+        mapRef.current.n();
+      } else if (key === 't' && mapRef.current.t) {
+        event.preventDefault();
+        mapRef.current.t();
       }
     };
 

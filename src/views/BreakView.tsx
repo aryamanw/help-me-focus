@@ -83,7 +83,7 @@ export default function BreakView() {
         </section>
         <div className="break__actions">
           <button type="button" className="primary" onMouseDown={keep} onClick={doContinue}>
-            Continue: {act.task}
+            {act.task ? `Continue: ${act.task}` : 'Continue'}
           </button>
           <button type="button" onMouseDown={keep} onClick={() => dispatch({ type: 'SWITCH_TASK' })}>
             switch task

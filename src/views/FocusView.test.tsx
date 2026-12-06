@@ -1,11 +1,13 @@
 import { useEffect } from 'react'
+import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AppProvider, useApp } from '../state/AppContext'
 import type { Action } from '../state/appReducer'
 import FocusView from './FocusView'
-import StartView from './StartView'
+import App from '../App'
+import { INVALID_LINK_MSG } from '../lib/playlist'
 
 const spotify = vi.hoisted(() => ({
   isPlaying: false,
@@ -18,11 +20,15 @@ const spotify = vi.hoisted(() => ({
   pause: vi.fn(),
   setSlot: vi.fn(),
 }))
-vi.mock('../spotify/SpotifyProvider', () => ({ useSpotify: () => spotify }))
+vi.mock('../spotify/SpotifyProvider', () => ({
+  useSpotify: () => spotify,
+  SpotifyProvider: ({ children }: { children: ReactNode }) => children,
+}))
 
 let send: (a: Action) => void = () => {}
 let startOffsetMs = 0
 let harnessPlaylistId: string | null = null
+let harnessTask = 'Write intro'
 let settingsPatch: Record<string, boolean> = {}
 
 function Harness() {
@@ -32,14 +38,14 @@ function Harness() {
     dispatch({ type: 'UPDATE_SETTINGS', patch: settingsPatch })
     dispatch({
       type: 'START_SESSION',
-      task: 'Write intro',
+      task: harnessTask,
       playlistId: harnessPlaylistId,
       now: Date.now() - startOffsetMs,
     })
   }, [dispatch])
   if (state.view === 'focus') return <FocusView />
   if (state.view === 'reflection') return <h1>How did that go?</h1>
-  return <StartView />
+  return null
 }
 
 function setup() {
@@ -58,8 +64,10 @@ describe('FocusView', () => {
     startOffsetMs = 0
     settingsPatch = {}
     harnessPlaylistId = null
+    harnessTask = 'Write intro'
     spotify.pause.mockClear()
     spotify.play.mockClear()
+    spotify.load.mockClear()
   })
 
   it('pressing N opens park input, Enter saves thought and closes it', async () => {
@@ -70,7 +78,7 @@ describe('FocusView', () => {
     await user.type(input, 'buy milk{Enter}')
     expect(screen.queryByLabelText('Park a thought')).not.toBeInTheDocument()
     const saved = JSON.stringify(Object.values(localStorage))
-    expect(saved).toContain('buy milk')
+    expect(saved).toContain('\\"text\\":\\"buy milk\\"')
   })
 
   it('Esc shows end confirmation; Enter ends to reflection', async () => {
@@ -171,5 +179,200 @@ describe('FocusView', () => {
       screen.getByText('Log into Spotify in this browser for full tracks.'),
     ).toBeInTheDocument()
     expect(JSON.stringify(Object.values(localStorage))).toContain('\\"previewHintSeen\\":true')
+  })
+
+  it('shows no task text when the task is empty while running', () => {
+    harnessTask = ''
+    setup()
+    expect(screen.getByText('25:00')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Task')).not.toBeInTheDocument()
+  })
+})
+
+const PL = {
+  id: 'p1', spotifyUrl: 'u', uri: 'spotify:playlist:p1', title: 'Lofi Beats', coverUrl: null,
+}
+
+function stored() {
+  return JSON.parse(localStorage.getItem('help-me-focus') ?? '{}')
+}
+
+function seed(extra: Record<string, unknown> = {}) {
+  localStorage.setItem(
+    'help-me-focus',
+    JSON.stringify({ schemaVersion: 1, playlists: [PL], parkedThoughts: [], sessions: [], ...extra }),
+  )
+}
+
+describe('idle focus screen', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    spotify.isPlaying = false
+    spotify.isPreview = false
+    spotify.pause.mockClear()
+    spotify.play.mockClear()
+    spotify.load.mockClear()
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('no network')))
+  })
+
+  it('opens on idle screen with 25:00 and the optional task line', () => {
+    render(<App />)
+    expect(screen.queryByText('What are you doing right now?')).not.toBeInTheDocument()
+    expect(screen.getByText('25:00')).toBeInTheDocument()
+    const input = screen.getByLabelText('Task')
+    expect(input).toHaveAttribute('placeholder', "what's this one for? (optional)")
+    expect(input).not.toHaveFocus()
+    expect(screen.getByRole('button', { name: 'space · start' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Choose music' })).toBeInTheDocument()
+  })
+
+  it('Space on idle starts session with empty task', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.keyboard(' ')
+    expect(screen.queryByLabelText('Task')).not.toBeInTheDocument()
+    expect(screen.getByText(/session 1 of/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Choose music' })).not.toBeInTheDocument()
+  })
+
+  it('clicking the hint starts the session', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: 'space · start' }))
+    expect(screen.getByText(/session 1 of/)).toBeInTheDocument()
+  })
+
+  it('typing a task then Enter starts with that task', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.type(screen.getByLabelText('Task'), '  Write intro {Enter}')
+    expect(screen.getByText('Write intro')).toBeInTheDocument()
+    expect(screen.getByText(/session 1 of/)).toBeInTheDocument()
+  })
+
+  it('typing space/n/t in task input does not start, park or refocus', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    const input = screen.getByLabelText('Task')
+    await user.click(input)
+    await user.keyboard('a n t b')
+    expect(input).toHaveValue('a n t b')
+    expect(screen.getByRole('button', { name: 'space · start' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Park a thought')).not.toBeInTheDocument()
+    expect(screen.queryByText(/parked/)).not.toBeInTheDocument()
+  })
+
+  it('T focuses the task input without typing a t', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.keyboard('t')
+    expect(screen.getByLabelText('Task')).toHaveFocus()
+    expect(screen.getByLabelText('Task')).toHaveValue('')
+  })
+
+  it('Space with no playlist calls spotify.pause and not play', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.keyboard(' ')
+    expect(spotify.pause).toHaveBeenCalled()
+    expect(spotify.play).not.toHaveBeenCalled()
+  })
+
+  it('Space with a remembered playlist plays it', async () => {
+    seed({ settings: { lastPlaylistId: 'p1' } })
+    const user = userEvent.setup()
+    render(<App />)
+    expect(spotify.load).toHaveBeenCalledWith('spotify:playlist:p1')
+    await user.keyboard(' ')
+    expect(spotify.play).toHaveBeenCalled()
+    expect(stored().activeSession.playlistId).toBe('p1')
+  })
+
+  it('clicking the record opens the playlist popover, picking loads without play and persists lastPlaylistId', async () => {
+    seed()
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: 'Choose music' }))
+    await user.click(screen.getByRole('button', { name: 'Lofi Beats' }))
+    expect(spotify.load).toHaveBeenCalledWith('spotify:playlist:p1')
+    expect(spotify.play).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog', { name: 'Playlists' })).not.toBeInTheDocument()
+    expect(stored().settings.lastPlaylistId).toBe('p1')
+    expect(screen.getByText('Lofi Beats')).toBeInTheDocument()
+  })
+
+  it('No music pauses and clears lastPlaylistId', async () => {
+    seed({ settings: { lastPlaylistId: 'p1' } })
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: 'Choose music' }))
+    await user.click(screen.getByRole('button', { name: 'No music' }))
+    expect(spotify.pause).toHaveBeenCalled()
+    expect(stored().settings.lastPlaylistId).toBeNull()
+  })
+
+  it('paste a link and Enter adds the playlist, selects it, and does not start', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: true, json: async () => ({ title: 'Lofi Beats', thumbnail_url: 'x.jpg' }) }),
+    )
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: 'Choose music' }))
+    await user.type(screen.getByLabelText('Paste a Spotify link'), 'https://open.spotify.com/playlist/abc123{Enter}')
+    await waitFor(() => expect(spotify.load).toHaveBeenCalledWith('spotify:playlist:abc123'))
+    expect(screen.getByRole('button', { name: 'space · start' })).toBeInTheDocument()
+    expect(stored().settings.lastPlaylistId).toBe(stored().playlists[0].id)
+  })
+
+  it('invalid link shows message', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: 'Choose music' }))
+    await user.type(screen.getByLabelText('Paste a Spotify link'), 'nope')
+    await user.click(screen.getByRole('button', { name: 'Add' }))
+    expect(await screen.findByText(INVALID_LINK_MSG)).toBeInTheDocument()
+  })
+
+  it('end session, reflection, break, switch task returns to idle with clock reset and empty task line', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.type(screen.getByLabelText('Task'), 'Write{Enter}')
+    await user.keyboard('{Escape}{Enter}')
+    await user.click(screen.getByRole('button', { name: 'skip' }))
+    await user.click(await screen.findByRole('button', { name: 'switch task' }))
+    expect(screen.getByText('25:00')).toBeInTheDocument()
+    expect(screen.getByLabelText('Task')).toHaveValue('')
+    expect(screen.getByRole('button', { name: 'space · start' })).toBeInTheDocument()
+  })
+
+  it('the Spotify slot is the same element, in the same place, idle and running', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<App />)
+    const slot = container.querySelector('.focus__slot')
+    const before = Array.from(slot!.parentElement!.parentElement!.children).indexOf(slot!.parentElement!)
+    await user.keyboard(' ')
+    expect(container.querySelector('.focus__slot')).toBe(slot)
+    expect(slot!.previousElementSibling).toHaveClass('focus__deck')
+    expect(Array.from(slot!.parentElement!.parentElement!.children).indexOf(slot!.parentElement!)).toBe(before)
+  })
+
+  it('CornerNav dimmed while running', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    expect(screen.getByRole('button', { name: 'History' })).toBeEnabled()
+    await user.keyboard(' ')
+    expect(screen.getByRole('button', { name: 'History' })).toBeDisabled()
+    expect(screen.getByRole('navigation', { name: 'App' })).toHaveStyle({ opacity: '0.15' })
+  })
+
+  it('N parks while idle and the parked chip shows 1', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.keyboard('n')
+    await user.type(screen.getByLabelText('Park a thought'), 'buy milk{Enter}')
+    const chip = screen.getByRole('button', { name: /1 parked/ })
+    await user.click(chip)
+    expect(screen.getByLabelText('buy milk')).toBeInTheDocument()
   })
 })

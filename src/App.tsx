@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { AppProvider, useApp } from './state/AppContext'
 import { SpotifyProvider, useSpotify } from './spotify/SpotifyProvider'
-import StartView from './views/StartView'
 import FocusView from './views/FocusView'
 import ReflectionView from './views/ReflectionView'
 import BreakView from './views/BreakView'
@@ -26,7 +25,7 @@ function Views() {
 
   switch (state.view) {
     case 'start':
-      return <StartView />
+      return <FocusView />
     case 'focus':
       return <FocusView />
     case 'reflection':

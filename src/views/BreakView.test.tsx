@@ -5,7 +5,6 @@ import userEvent from '@testing-library/user-event'
 import { AppProvider, useApp } from '../state/AppContext'
 import BreakView from './BreakView'
 import FocusView from './FocusView'
-import StartView from './StartView'
 
 const spotify = vi.hoisted(() => ({
   isPlaying: false,
@@ -40,7 +39,7 @@ function Harness() {
   }, [dispatch])
   if (state.view === 'break') return <BreakView />
   if (state.view === 'focus') return <FocusView />
-  return <StartView />
+  return <FocusView />
 }
 
 function setup() {
@@ -97,13 +96,13 @@ describe('BreakView', () => {
     expect(screen.getByText(/session 2 of 4/)).toBeInTheDocument()
   })
 
-  it('switch task returns to start view', async () => {
+  it('switch task returns to the idle screen', async () => {
     const user = userEvent.setup()
     setup()
     await user.click(screen.getByRole('button', { name: 'switch task' }))
     expect(screen.queryByText('Break')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Continue/ })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /start/i })).toBeInTheDocument()
+    expect(screen.getByLabelText('Task')).toBeInTheDocument()
   })
 
   it('break end shows "Break\'s over" and stays', () => {
@@ -121,6 +120,6 @@ describe('BreakView', () => {
     await user.keyboard('{Enter}')
     expect(screen.queryByText(/session 2 of 4/)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Continue/ })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /start/i })).toBeInTheDocument()
+    expect(screen.getByLabelText('Task')).toBeInTheDocument()
   })
 })

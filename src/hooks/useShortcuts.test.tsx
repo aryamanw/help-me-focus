@@ -19,6 +19,20 @@ function Probe({ map, enabled = true }: { map: Map; enabled?: boolean }) {
 }
 
 describe('useShortcuts', () => {
+  it('fires t handler on T key (any case), prevents default, and skips text targets', () => {
+    const onT = vi.fn();
+    render(<Probe map={{ t: onT }} />);
+    const lower = new KeyboardEvent('keydown', { key: 't', cancelable: true, bubbles: true });
+    window.dispatchEvent(lower);
+    fireEvent.keyDown(window, { key: 'T' });
+    expect(onT).toHaveBeenCalledTimes(2);
+    expect(lower.defaultPrevented).toBe(true);
+    const input = screen.getByLabelText('field');
+    input.focus();
+    fireEvent.keyDown(input, { key: 't' });
+    expect(onT).toHaveBeenCalledTimes(2);
+  });
+
   it('fires n handler on N key', () => {
     const onN = vi.fn();
     render(<Probe map={{ n: onN }} />);

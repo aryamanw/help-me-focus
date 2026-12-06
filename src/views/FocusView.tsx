@@ -3,11 +3,13 @@ import type { MouseEvent } from 'react'
 import { useApp } from '../state/AppContext'
 import { useSpotify } from '../spotify/SpotifyProvider'
 import { useShortcuts } from '../hooks/useShortcuts'
-import Turntable from '../components/Turntable'
 import SoftNote from '../components/SoftNote'
 import ParkInput from '../components/ParkInput'
+import CornerNav from '../components/CornerNav'
+import TaskLine from '../components/TaskLine'
+import ParkedChip from '../components/ParkedChip'
+import MusicDeck from '../components/MusicDeck'
 import { elapsedMs, formatMs, isRunning, remainingMs } from '../lib/timer'
-import { turntableLabel } from '../lib/playlist'
 import './views.css'
 
 function hhmm(ms: number): string {
@@ -31,13 +33,19 @@ export default function FocusView() {
   const checkedIn = useRef<string | null>(null)
   const noteKey = useRef(0)
   const lastAwayRef = useRef<number | null>(null)
+  const [task, setTask] = useState('')
+  const taskRef = useRef<HTMLInputElement>(null)
+  const loadedUri = useRef<string | null>(null)
 
   const act = state.data.activeSession
   const { settings, playlists } = state.data
   const timer = act?.timer
-  const left = timer ? remainingMs(timer, now) : 0
+  const idle = !act || !timer
+  const left = timer ? remainingMs(timer, now) : settings.workMin * 60_000
   const running = timer ? isRunning(timer) : false
   const confirming = state.confirmingEnd
+  const selected = playlists.find((p) => p.id === settings.lastPlaylistId) ?? null
+  const shown = act ? playlists.find((p) => p.id === act.playlistId) ?? null : selected
 
   const showNote = (text: string) => setNote({ key: ++noteKey.current, text })
 
@@ -78,6 +86,38 @@ export default function FocusView() {
     dispatch({ type: 'UPDATE_SETTINGS', patch: { previewHintSeen: true } })
   }, [needsHint, dispatch])
 
+  // Idle: point the embed at the remembered playlist (no autoplay), once per uri.
+  const idleUri = idle ? selected?.uri : undefined
+  const { load } = spotify
+  useEffect(() => {
+    if (idleUri && loadedUri.current !== idleUri) {
+      loadedUri.current = idleUri
+      load(idleUri)
+    }
+  }, [idleUri, load])
+
+  const pick = (id: string | null) => {
+    dispatch({ type: 'UPDATE_SETTINGS', patch: { lastPlaylistId: id } })
+    const pl = playlists.find((p) => p.id === id)
+    if (pl) {
+      loadedUri.current = pl.uri
+      spotify.load(pl.uri)
+    } else {
+      spotify.pause()
+    }
+  }
+
+  const startSession = () => {
+    dispatch({ type: 'START_SESSION', task: task.trim(), playlistId: selected?.id ?? null, now: Date.now() })
+    if (selected) {
+      spotify.load(selected.uri)
+      spotify.play()
+    } else {
+      spotify.pause()
+    }
+    taskRef.current?.blur()
+  }
+
   const togglePause = () => {
     dispatch({ type: 'TOGGLE_PAUSE', now: Date.now() })
     if (running) spotify.pause()
@@ -87,8 +127,11 @@ export default function FocusView() {
   useShortcuts(
     {
       n: () => setParking(true),
-      ' ': togglePause,
-      Escape: () => dispatch({ type: confirming ? 'CANCEL_END' : 'REQUEST_END' }),
+      t: () => taskRef.current?.focus(),
+      ' ': idle ? startSession : togglePause,
+      Escape: () => {
+        if (!idle) dispatch({ type: confirming ? 'CANCEL_END' : 'REQUEST_END' })
+      },
       Enter: () => {
         if (confirming) dispatch({ type: 'CONFIRM_END', now: Date.now() })
       },
@@ -96,28 +139,32 @@ export default function FocusView() {
     true,
   )
 
-  if (!act || !timer) return null
-  const playlist = playlists.find((p) => p.id === act.playlistId)
-
   return (
     <main className="focus">
       {note && <SoftNote key={note.key} text={note.text} />}
+      <CornerNav dimmed={!idle} />
       <div className="focus__left">
         <div className="focus__clock">{formatMs(left)}</div>
-        <div className="focus__task">{act.task}</div>
-        <div className="focus__meta">
-          session {act.cycleIndex} of {settings.longBreakEvery} ·{' '}
-          {running ? `break at ${hhmm(now + left)}` : 'paused'}
-        </div>
-      </div>
-      <div className="focus__right">
-        <Turntable
-          spinning={spotify.isPlaying}
-          coverUrl={playlist?.coverUrl ?? null}
-          label={turntableLabel(playlist?.title)}
+        <TaskLine
+          idle={idle}
+          value={act ? act.task : task}
+          onChange={setTask}
+          onSubmit={startSession}
+          inputRef={taskRef}
         />
-        <div className="focus__slot" ref={spotify.setSlot} />
+        {act ? (
+          <div className="focus__meta">
+            session {act.cycleIndex} of {settings.longBreakEvery} ·{' '}
+            {running ? `break at ${hhmm(now + left)}` : 'paused'}
+          </div>
+        ) : (
+          <button type="button" className="focus__meta focus__start" onMouseDown={keep} onClick={startSession}>
+            space · start
+          </button>
+        )}
       </div>
+      <MusicDeck playlist={shown} pickable={idle} selectedId={selected?.id ?? null} onPick={pick} />
+      <ParkedChip />
       {parking && (
         <ParkInput
           onSave={(text) => dispatch({ type: 'PARK', text, now: Date.now() })}
@@ -125,7 +172,7 @@ export default function FocusView() {
         />
       )}
       <footer className="focus__hints">
-        {confirming ? (
+        {idle ? null : confirming ? (
           <>
             <span>End session? Enter / Esc</span>
             <button type="button" onMouseDown={keep} onClick={() => dispatch({ type: 'CONFIRM_END', now: Date.now() })}>

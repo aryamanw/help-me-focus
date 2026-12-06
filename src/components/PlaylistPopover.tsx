@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { useApp } from '../state/AppContext'
+import type { RefObject } from 'react'
 import Popover from './Popover'
 import { usePlaylistAdd } from './usePlaylistAdd'
 
@@ -8,9 +9,11 @@ interface PlaylistPopoverProps {
   onClose: () => void
   value: string | null
   onPick: (id: string | null) => void
+  anchor?: 'right' | 'left'
+  triggerRef?: RefObject<HTMLElement | null>
 }
 
-export default function PlaylistPopover({ open, onClose, value, onPick }: PlaylistPopoverProps) {
+export default function PlaylistPopover({ open, onClose, value, onPick, anchor = 'right', triggerRef }: PlaylistPopoverProps) {
   const { state } = useApp()
   const { link, setLink, error, busy, add, reset } = usePlaylistAdd(onPick)
 
@@ -20,7 +23,7 @@ export default function PlaylistPopover({ open, onClose, value, onPick }: Playli
   }, [open])
 
   return (
-    <Popover open={open} onClose={onClose} anchor="right" label="Playlists">
+    <Popover open={open} onClose={onClose} anchor={anchor} triggerRef={triggerRef} label="Playlists">
       <ul className="popover__list">
         {state.data.playlists.map((p) => (
           <li key={p.id}>

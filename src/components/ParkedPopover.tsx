@@ -1,17 +1,19 @@
+import type { RefObject } from 'react'
 import { useApp } from '../state/AppContext'
 import Popover from './Popover'
 
 interface ParkedPopoverProps {
   open: boolean
   onClose: () => void
+  triggerRef?: RefObject<HTMLElement | null>
 }
 
-export default function ParkedPopover({ open, onClose }: ParkedPopoverProps) {
+export default function ParkedPopover({ open, onClose, triggerRef }: ParkedPopoverProps) {
   const { state, dispatch } = useApp()
   const undone = state.data.parkedThoughts.filter((t) => !t.done)
 
   return (
-    <Popover open={open} onClose={onClose} anchor="top-left" label="Parked thoughts">
+    <Popover open={open} onClose={onClose} anchor="top-left" triggerRef={triggerRef} label="Parked thoughts">
       {undone.length === 0 ? (
         <p className="popover__empty">Nothing parked.</p>
       ) : (
