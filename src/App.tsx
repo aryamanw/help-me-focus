@@ -6,7 +6,7 @@ import FocusView from './views/FocusView'
 import ReflectionView from './views/ReflectionView'
 import BreakView from './views/BreakView'
 import HistoryView from './views/HistoryView'
-import { SettingsPlaceholder } from './views/Placeholders'
+import SettingsView from './views/SettingsView'
 
 function Views() {
   const { state } = useApp()
@@ -36,7 +36,7 @@ function Views() {
     case 'history':
       return <HistoryView />
     case 'settings':
-      return <SettingsPlaceholder />
+      return <SettingsView />
   }
 }
 
